@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Worldly Prototype</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <section class="auth-shell" id="auth-shell">
+      <div class="auth-card auth-landing">
+        <div class="brand auth-brand">
+          <span class="brand-dot"></span>
+          <div>
+            <div class="brand-name">Worldly</div>
+            <div class="brand-subtitle">Helps you sort your day</div>
+          </div>
+        </div>
+
+        <div class="auth-copy">
+          <h1>Stay close to what is real.</h1>
+          <p>
+            Write things down, make a simple plan, and keep your day from getting
+            too big.
+          </p>
+        </div>
+
+        <div class="auth-panel">
+          <h2>Sign in</h2>
+          <p class="microcopy">
+            Your Worldly account keeps your notes and lists together. You can pick
+            how it thinks after you sign in.
+          </p>
+          <div class="auth-actions">
+            <button class="button auth-button" id="sign-in-email">Continue with email</button>
+            <button class="button button-secondary auth-button" id="sign-in-google">Continue with Google</button>
+          </div>
+          <button class="text-link" id="try-demo">Just show me the demo</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="setup-shell" id="setup-shell">
+      <div class="auth-card">
+        <div class="brand auth-brand">
+          <span class="brand-dot"></span>
+          <div>
+            <div class="brand-name">Worldly</div>
+            <div class="brand-subtitle">One last step</div>
+          </div>
+        </div>
+
+        <div class="auth-copy">
+          <h1>Choose how Worldly thinks.</h1>
+          <p>
+            You are signed in now. Next, connect a model or skip this for later.
+          </p>
+        </div>
+
+        <div class="auth-panel">
+          <h2>Pick one</h2>
+          <div class="auth-actions auth-actions-stack">
+            <button class="button auth-button" id="connect-codex">Use OpenAI / Codex</button>
+            <button class="button button-secondary auth-button" id="skip-provider">Do this later</button>
+          </div>
+          <p class="microcopy">
+            If you skip, you can still look around. You just will not be able to ask
+            Worldly to think yet.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <div class="app-shell">
+      <header class="topbar">
+        <div class="brand">
+          <span class="brand-dot"></span>
+          <div>
+            <div class="brand-name">Worldly</div>
+            <div class="brand-subtitle">Helps you sort your day</div>
+          </div>
+        </div>
+        <nav class="topnav" aria-label="Primary">
+          <button class="nav-link is-active" data-route="capture">Add</button>
+          <button class="nav-link" data-route="today">Today</button>
+          <button class="nav-link" data-route="review">Check</button>
+          <button class="nav-link" data-route="history">Past</button>
+        </nav>
+        <div class="topbar-meta">
+          <button class="meta-pill meta-pill-button" id="connect-model">Add model</button>
+          <span class="meta-pill" id="date-pill">Thursday, April 2</span>
+          <button class="meta-pill meta-pill-button" id="sign-out">Sign out</button>
+        </div>
+      </header>
+
+      <main class="main">
+        <section class="screen screen-capture route is-active" data-screen="capture">
+          <div class="capture-card">
+            <div class="screen-header">
+              <div>
+                <h1>What’s going on?</h1>
+                <p>
+                  Write what is on your mind. It can be a task, a worry, a note, or
+                  “help me make a plan.”
+                </p>
+              </div>
+              <div class="screen-meta">Start here</div>
+            </div>
+
+            <label class="input-shell" for="capture-input">
+              <textarea id="capture-input" placeholder="Finish the review feature today. I’m probably too tired for big plans tonight."></textarea>
+            </label>
+
+            <div class="token-row" aria-label="Hints">
+              <span class="hint-token">task</span>
+              <span class="hint-token">feeling</span>
+              <span class="hint-token">limit</span>
+              <span class="hint-token">help me plan</span>
+            </div>
+
+            <div class="capture-actions">
+              <div class="action-row">
+                <button class="button button-secondary" id="capture-only">Just save it</button>
+                <button class="button" id="plan-today">Plan today</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="screen screen-today route" data-screen="today">
+          <div class="screen-header screen-header-tight">
+            <div>
+              <h2>Today</h2>
+              <p>Your list for today.</p>
+            </div>
+            <div class="pill-row">
+              <span class="meta-pill">Used your notes</span>
+              <span class="meta-pill">Kept it realistic</span>
+            </div>
+          </div>
+
+          <div class="today-layout">
+            <aside class="context-column">
+              <div class="panel">
+                <h3>What we looked at</h3>
+                <ul id="context-list"></ul>
+              </div>
+              <div class="panel">
+                <h3>How you might feel later</h3>
+                <p id="energy-summary"></p>
+              </div>
+              <div class="panel">
+                <h3>Watch out</h3>
+                <p id="bias-summary"></p>
+              </div>
+            </aside>
+
+            <div class="today-column">
+              <div class="panel panel-accent">
+                <h3 id="today-title">Today is set.</h3>
+                <p id="today-summary"></p>
+                <span class="status-pill" id="today-status">Kept the plan honest</span>
+              </div>
+
+              <div class="panel panel-strong">
+                <h3>Today</h3>
+                <div class="checklist" id="today-checklist"></div>
+              </div>
+
+              <div class="panel">
+                <h3>Why</h3>
+                <ul id="today-why"></ul>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="screen screen-review route" data-screen="review">
+          <div class="screen-header screen-header-tight">
+            <div>
+              <h2>Check</h2>
+              <p>Look this over before you save it.</p>
+            </div>
+            <div class="pill-row">
+              <button class="meta-pill meta-pill-button is-active" data-review-mode="summary">Simple view</button>
+              <button class="meta-pill meta-pill-button" data-review-mode="diff">Exact changes</button>
+            </div>
+          </div>
+
+          <div class="review-layout">
+            <aside class="context-column">
+              <div class="panel">
+                <h3>You were</h3>
+                <p id="review-ritual">Nothing to check yet</p>
+              </div>
+              <div class="panel">
+                <h3>This will change</h3>
+                <ul id="review-artifacts"></ul>
+              </div>
+            </aside>
+
+            <div class="review-column">
+              <div class="panel panel-accent">
+                <h3 id="review-title">Nothing staged yet.</h3>
+                <ul id="review-summary-list"></ul>
+              </div>
+
+              <div class="panel" id="review-rationale-panel">
+                <h3>Why this is okay</h3>
+                <ul id="review-rationale-list"></ul>
+              </div>
+
+              <div class="panel" id="review-diff-panel">
+                <h3>Exact changes</h3>
+                <p class="microcopy">Use this if you want to see every line. Most of the time you do not need it.</p>
+                <div class="diff-table" id="review-diff-table"></div>
+              </div>
+
+              <div class="panel">
+                <h3>Pick one</h3>
+                <p class="microcopy">
+                  You do not need to write all of this yourself. Just look it over
+                  and pick what to do next.
+                </p>
+                <div class="action-row">
+                  <button class="button" id="commit-changes">Save changes</button>
+                  <button class="button button-secondary" id="discard-changes">Throw away</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="screen screen-history route" data-screen="history">
+          <div class="screen-header screen-header-tight">
+            <div>
+              <h2>Past</h2>
+              <p>Look back if you want to remember what happened.</p>
+            </div>
+          </div>
+          <div class="history-list" id="history-list"></div>
+        </section>
+      </main>
+    </div>
+
+    <div class="toast" id="toast" aria-live="polite"></div>
+
+    <script src="./app.js" type="module"></script>
+  </body>
+</html>

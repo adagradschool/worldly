@@ -1,0 +1,38 @@
+[coast]
+name = "worldly"
+runtime = "dind"
+primary_port = "web"
+worktree_dir = [".worktrees", "~/.codex/worktrees"]
+private_paths = ["server/data", "dist", "test-results"]
+
+[coast.setup]
+packages = ["nodejs", "npm", "git", "bash"]
+
+[services.web]
+install = "cd /workspace && npm install"
+command = "cd /workspace && npm run dev:client"
+port = 4174
+restart = "on-failure"
+cache = ["node_modules"]
+
+[services.api]
+install = "cd /workspace && npm install"
+command = "cd /workspace && npm run api"
+port = 4175
+restart = "on-failure"
+cache = ["node_modules"]
+
+[ports]
+web = 4174
+api = 4175
+
+[assign]
+default = "none"
+
+[assign.services]
+web = "hot"
+api = "hot"
+
+[assign.rebuild_triggers]
+web = ["package.json", "package-lock.json"]
+api = ["package.json", "package-lock.json"]

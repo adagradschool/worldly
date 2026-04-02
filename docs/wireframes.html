@@ -1,0 +1,977 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Worldly Wireframes</title>
+    <style>
+      :root {
+        --bg: #f6efe6;
+        --bg-2: #fbf7f1;
+        --ink: #201914;
+        --muted: #6f645d;
+        --line: rgba(55, 41, 32, 0.12);
+        --card: rgba(255, 252, 248, 0.78);
+        --card-strong: rgba(255, 252, 248, 0.9);
+        --accent: #d9815f;
+        --accent-soft: rgba(217, 129, 95, 0.14);
+        --sage: #8e9c7c;
+        --sage-soft: rgba(142, 156, 124, 0.14);
+        --shadow: 0 28px 60px rgba(69, 49, 36, 0.08);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        color: var(--ink);
+        background:
+          radial-gradient(circle at top left, rgba(217, 129, 95, 0.13), transparent 24%),
+          radial-gradient(circle at top right, rgba(212, 178, 122, 0.18), transparent 24%),
+          linear-gradient(180deg, #f8f2ea 0%, #f4ece3 100%);
+        font-family: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Georgia, serif;
+      }
+
+      .page {
+        max-width: 1380px;
+        margin: 0 auto;
+        padding: 26px 24px 80px;
+      }
+
+      .intro {
+        display: grid;
+        grid-template-columns: 1fr 320px;
+        gap: 18px;
+        align-items: start;
+        margin-bottom: 18px;
+      }
+
+      .eyebrow {
+        margin-bottom: 8px;
+        color: var(--muted);
+        font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: 0.16em;
+      }
+
+      h1 {
+        margin: 0;
+        font-size: clamp(20px, 3vw, 32px);
+        line-height: 1.08;
+        font-weight: 500;
+        letter-spacing: -0.03em;
+      }
+
+      .intro p,
+      .note,
+      .meta,
+      .pill,
+      .subtle,
+      li,
+      .small {
+        font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      }
+
+      .intro p {
+        max-width: 64ch;
+        margin: 10px 0 0;
+        color: var(--muted);
+        line-height: 1.6;
+        font-size: 14px;
+      }
+
+      .legend {
+        background: rgba(255, 255, 255, 0.46);
+        border: 1px solid rgba(32, 25, 20, 0.08);
+        border-radius: 28px;
+        box-shadow: var(--shadow);
+        backdrop-filter: blur(14px);
+        padding: 16px 18px;
+      }
+
+      .legend h2 {
+        margin: 0 0 12px;
+        font-size: 16px;
+        font-weight: 500;
+        letter-spacing: -0.03em;
+      }
+
+      .legend ul {
+        margin: 0;
+        padding-left: 18px;
+        color: var(--muted);
+        line-height: 1.7;
+        font-size: 14px;
+      }
+
+      section {
+        margin-top: 28px;
+      }
+
+      .section-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: 16px;
+        margin-bottom: 18px;
+      }
+
+      .section-head h2 {
+        margin: 0;
+        font-size: 28px;
+        font-weight: 500;
+        letter-spacing: -0.04em;
+      }
+
+      .section-head span {
+        color: var(--muted);
+        font-size: 13px;
+      }
+
+      .screen {
+        background: linear-gradient(180deg, rgba(255,255,255,0.62), rgba(251,247,241,0.92));
+        border: 1px solid rgba(32, 25, 20, 0.08);
+        border-radius: 34px;
+        box-shadow: var(--shadow);
+        overflow: hidden;
+      }
+
+      .topbar {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 14px;
+        padding: 14px 20px 12px;
+        border-bottom: 1px solid var(--line);
+      }
+
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .dot {
+        width: 10px;
+        height: 10px;
+        border-radius: 999px;
+        background: linear-gradient(180deg, #df8d6b, #cb7050);
+        box-shadow: 0 0 0 7px var(--accent-soft);
+      }
+
+      .meta {
+        color: var(--muted);
+        font-size: 13px;
+      }
+
+      .bar-right {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        justify-content: flex-end;
+        align-items: center;
+      }
+
+      .pill {
+        padding: 8px 12px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.64);
+        border: 1px solid var(--line);
+        color: var(--muted);
+        font-size: 12px;
+      }
+
+      .body {
+        padding: 26px;
+      }
+
+      .screen h3 {
+        margin: 0;
+        font-size: 42px;
+        line-height: 0.98;
+        font-weight: 500;
+        letter-spacing: -0.05em;
+      }
+
+      .subtle {
+        margin: 12px 0 0;
+        color: var(--muted);
+        line-height: 1.6;
+        font-size: 14px;
+      }
+
+      .capture-screen .body {
+        padding: 34px 34px 32px;
+      }
+
+      .capture-layout {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 26px;
+        align-items: stretch;
+      }
+
+      .capture-box {
+        min-height: 520px;
+        background: linear-gradient(180deg, rgba(255,255,255,0.84), rgba(254,251,247,0.97));
+        border: 1px solid rgba(32, 25, 20, 0.08);
+        border-radius: 32px;
+        padding: 34px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+      }
+
+      .prompt-wrap {
+        max-width: 860px;
+      }
+
+      .prompt-box {
+        margin-top: 24px;
+        border-radius: 28px;
+        border: 1px solid rgba(32, 25, 20, 0.1);
+        background: rgba(255, 251, 246, 0.96);
+        min-height: 280px;
+        padding: 26px 26px 22px;
+        box-shadow: inset 0 1px 0 rgba(255,255,255,0.8);
+      }
+
+      .prompt-placeholder {
+        color: #9c9088;
+        font-size: 31px;
+        line-height: 1.2;
+        letter-spacing: -0.04em;
+      }
+
+      .capture-footer {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 14px;
+        margin-top: 18px;
+      }
+
+      .input-hint {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-top: 14px;
+      }
+
+      .hint-token {
+        padding: 7px 10px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.68);
+        border: 1px solid var(--line);
+        color: var(--muted);
+        font-size: 12px;
+      }
+
+      .cta {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 12px 16px;
+        border-radius: 999px;
+        background: var(--ink);
+        color: #fff8f1;
+        font-size: 13px;
+      }
+
+      .cta.secondary {
+        background: transparent;
+        color: var(--ink);
+        border: 1px solid var(--line);
+      }
+
+      .nav-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+
+      .nav-link {
+        display: inline-flex;
+        align-items: center;
+        padding: 7px 11px;
+        border-radius: 999px;
+        border: 1px solid var(--line);
+        background: rgba(255, 255, 255, 0.68);
+        color: var(--muted);
+        font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        font-size: 12px;
+        font-weight: 500;
+      }
+
+      .nav-link.active {
+        background: rgba(32, 25, 20, 0.92);
+        border-color: rgba(32, 25, 20, 0.92);
+        color: #fff8f1;
+      }
+
+      .panel {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 24px;
+        padding: 18px;
+      }
+
+      .panel strong {
+        display: block;
+        margin-bottom: 6px;
+        font-size: 19px;
+        font-weight: 500;
+        letter-spacing: -0.03em;
+      }
+
+      .small {
+        color: var(--muted);
+        font-size: 13px;
+        line-height: 1.55;
+      }
+
+      .dense-layout {
+        display: grid;
+        grid-template-columns: 240px 1fr;
+        gap: 18px;
+      }
+
+      .sidebar {
+        display: grid;
+        gap: 12px;
+        align-content: start;
+      }
+
+      .sidebar .panel {
+        background: rgba(255, 253, 249, 0.82);
+      }
+
+      .content {
+        display: grid;
+        gap: 14px;
+      }
+
+      .summary {
+        background: linear-gradient(180deg, rgba(217,129,95,0.09), rgba(255,255,255,0.85));
+      }
+
+      .summary strong,
+      .commit-card strong,
+      .diff-card strong {
+        font-size: 25px;
+      }
+
+      .review-shell {
+        display: grid;
+        gap: 14px;
+      }
+
+      .micro-note {
+        color: var(--muted);
+        font-size: 12px;
+        line-height: 1.5;
+      }
+
+      .today-main {
+        background: linear-gradient(180deg, rgba(255,255,255,0.86), rgba(255,252,248,0.96));
+      }
+
+      .checklist {
+        display: grid;
+        gap: 12px;
+      }
+
+      .check-item {
+        border: 1px solid var(--line);
+        border-radius: 18px;
+        padding: 14px 14px 14px 16px;
+        background: rgba(255,255,255,0.64);
+      }
+
+      .check-item .small {
+        margin-top: 6px;
+      }
+
+      .check-head {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+
+      .check-bullet {
+        width: 18px;
+        height: 18px;
+        border-radius: 999px;
+        border: 1px solid rgba(32, 25, 20, 0.18);
+        background: rgba(255, 255, 255, 0.92);
+        flex: 0 0 auto;
+      }
+
+      .check-text {
+        font-size: 16px;
+        line-height: 1.35;
+      }
+
+      .tag {
+        display: inline-flex;
+        align-items: center;
+        margin-top: 8px;
+        padding: 5px 9px;
+        border-radius: 999px;
+        font-size: 11px;
+        color: var(--muted);
+        background: rgba(255,255,255,0.76);
+        border: 1px solid var(--line);
+      }
+
+      .tag.optional {
+        background: rgba(142, 156, 124, 0.12);
+        color: #5d6c51;
+      }
+
+      .tag.not-today {
+        background: rgba(217, 129, 95, 0.12);
+        color: #8a5d48;
+      }
+
+      .two-col {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 14px;
+      }
+
+      ul {
+        margin: 10px 0 0;
+        padding-left: 18px;
+        color: var(--muted);
+        line-height: 1.6;
+        font-size: 14px;
+      }
+
+      .status {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        margin-top: 10px;
+        padding: 7px 11px;
+        border-radius: 999px;
+        background: var(--sage-soft);
+        color: #5f6e52;
+        font-size: 12px;
+      }
+
+      .diff-table {
+        margin-top: 14px;
+        border: 1px solid var(--line);
+        border-radius: 18px;
+        overflow: hidden;
+      }
+
+      .diff-row {
+        display: grid;
+        grid-template-columns: 96px 1fr;
+        border-top: 1px solid var(--line);
+      }
+
+      .diff-row:first-child {
+        border-top: 0;
+      }
+
+      .diff-key,
+      .diff-val {
+        padding: 10px 12px;
+        font-size: 13px;
+      }
+
+      .diff-key {
+        background: rgba(32, 25, 20, 0.03);
+        color: var(--muted);
+      }
+
+      .plus {
+        background: rgba(142, 156, 124, 0.15);
+      }
+
+      .minus {
+        background: rgba(217, 129, 95, 0.13);
+      }
+
+      .mobile-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(260px, 1fr));
+        gap: 18px;
+      }
+
+      .phone {
+        max-width: 390px;
+        justify-self: center;
+      }
+
+      .phone .body {
+        padding: 24px 20px 24px;
+      }
+
+      .phone h3 {
+        font-size: 32px;
+        line-height: 1.02;
+      }
+
+      .bottom-sheet {
+        margin-top: 16px;
+        padding: 16px;
+        background: var(--card-strong);
+        border: 1px solid var(--line);
+        border-radius: 24px 24px 0 0;
+      }
+
+      .state-line {
+        color: var(--muted);
+        font-size: 13px;
+      }
+
+      .mobile-actions {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+        margin-top: 14px;
+      }
+
+      .send-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 14px;
+        margin-top: 16px;
+      }
+
+      .footer-note {
+        margin-top: 36px;
+        color: var(--muted);
+        line-height: 1.6;
+        font-size: 13px;
+      }
+
+      code {
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 12px;
+        color: #5e534c;
+      }
+
+      @media (max-width: 1100px) {
+        .intro,
+        .capture-layout,
+        .dense-layout,
+        .two-col,
+        .mobile-grid {
+          grid-template-columns: 1fr;
+        }
+
+        .phone {
+          max-width: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="page">
+      <header class="intro">
+        <div>
+          <div class="eyebrow">Worldly · Wireframes</div>
+          <h1>Capture first. Carry the day clearly. Review changes without stress.</h1>
+          <p>
+            Real product rhythm over presentation polish: a quiet landing surface,
+            a first-class <code>Today</code> artifact, and a review flow the user
+            can trust.
+          </p>
+        </div>
+        <aside class="legend">
+          <h2>Current direction</h2>
+          <ul>
+            <li>Home is quiet and input-led.</li>
+            <li><code>Today</code> is the carried checklist artifact.</li>
+            <li><code>Review</code> is summary first, diff second.</li>
+            <li>Navigation stays light and low-pressure.</li>
+          </ul>
+        </aside>
+      </header>
+
+      <section>
+        <div class="section-head">
+          <h2>1. Home / Capture</h2>
+          <span>Primary screen · frictionless input, dense states one click away</span>
+        </div>
+
+        <article class="screen capture-screen">
+          <div class="topbar">
+            <div class="brand">
+              <span class="dot"></span>
+              <span class="meta">Worldly</span>
+            </div>
+            <div class="bar-right">
+              <div class="nav-row">
+                <span class="nav-link active">Capture</span>
+                <span class="nav-link">Today</span>
+                <span class="nav-link">Review</span>
+                <span class="nav-link">History</span>
+              </div>
+              <span class="pill">Thursday, April 2</span>
+            </div>
+          </div>
+
+          <div class="body capture-layout">
+            <div class="capture-box">
+              <div class="prompt-wrap">
+                <h3>What feels real right now?</h3>
+                <p class="subtle">
+                  Start with whatever is live: a task, a concern, a loose thought,
+                  an emotional note, or a request to plan. No need to organize it
+                  first.
+                </p>
+                <div class="prompt-box">
+                  <div class="prompt-placeholder">
+                    Finish the review feature today. Also I’m probably too fried for
+                    any serious evening work.
+                  </div>
+                </div>
+                <div class="input-hint">
+                  <span class="hint-token">task</span>
+                  <span class="hint-token">emotion</span>
+                  <span class="hint-token">constraint</span>
+                  <span class="hint-token">request to plan</span>
+                </div>
+              </div>
+
+              <div>
+                <div class="send-row">
+                  <span class="state-line">Likely next ritual: plan today</span>
+                  <span class="cta secondary">Just capture</span>
+                </div>
+                <div class="capture-footer">
+                  <span class="small">Worldly will turn this into structure after you speak.</span>
+                  <span class="cta">Plan today</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <section>
+        <div class="section-head">
+          <h2>2. Today</h2>
+          <span>Secondary screen · the carried checklist, structured but calm</span>
+        </div>
+
+        <article class="screen">
+          <div class="topbar">
+            <div class="brand">
+              <span class="dot"></span>
+              <span class="meta">Today</span>
+            </div>
+            <div class="bar-right">
+              <span class="pill">Energy-aware planning</span>
+              <span class="pill">Munger inversion</span>
+            </div>
+          </div>
+
+          <div class="body dense-layout">
+            <aside class="sidebar">
+              <div class="panel">
+                <strong>Context</strong>
+                <ul>
+                  <li>4 inbox items</li>
+                  <li>3 live work commitments</li>
+                  <li>1 meaningful post-work slot</li>
+                </ul>
+              </div>
+              <div class="panel">
+                <strong>Energy context</strong>
+                <div class="small">
+                  Journal history suggests late-evening ambition is unreliable after
+                  heavy review days.
+                </div>
+              </div>
+              <div class="panel">
+                <strong>Bias check</strong>
+                <div class="small">
+                  Optimism inflation detected around visible progress and end-of-day
+                  side quests.
+                </div>
+              </div>
+            </aside>
+
+            <div class="content">
+              <div class="panel summary">
+                <strong>Today is set.</strong>
+                <p class="subtle">
+                  Work gets two real commitments. Personal life gets one optional
+                  admin task if energy remains. Side-project work is explicitly
+                  deprioritized tonight.
+                </p>
+                <span class="status">Measured resistance applied</span>
+              </div>
+
+              <div class="panel today-main">
+                <strong>Today</strong>
+                <div class="checklist">
+                  <div class="check-item">
+                    <div class="check-head">
+                      <span class="check-bullet"></span>
+                      <div class="check-text">Ship review feature ticket end to end.</div>
+                    </div>
+                    <div class="tag">Primary</div>
+                  </div>
+                  <div class="check-item">
+                    <div class="check-head">
+                      <span class="check-bullet"></span>
+                      <div class="check-text">Write resumption notes before shutdown.</div>
+                    </div>
+                    <div class="tag">Support</div>
+                  </div>
+                  <div class="check-item">
+                    <div class="check-head">
+                      <span class="check-bullet"></span>
+                      <div class="check-text">Call the bank only if work ends before 7pm.</div>
+                    </div>
+                    <div class="tag optional">Optional</div>
+                  </div>
+                  <div class="check-item">
+                    <div class="check-head">
+                      <span class="check-bullet"></span>
+                      <div class="check-text">No side-project work tonight.</div>
+                    </div>
+                    <div class="tag not-today">Not today</div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="panel">
+                <strong>Why</strong>
+                <ul>
+                  <li>Matches recent energy patterns rather than idealized effort.</li>
+                  <li>Preserves momentum on the most leveraged work thread.</li>
+                  <li>Explicitly removes the commitment most likely to be fake.</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <section>
+        <div class="section-head">
+          <h2>3. Review / Commit State</h2>
+          <span>Secondary screen · summary first, diff optional</span>
+        </div>
+
+        <article class="screen">
+          <div class="topbar">
+            <div class="brand">
+              <span class="dot"></span>
+              <span class="meta">Review changes</span>
+            </div>
+            <div class="bar-right">
+              <span class="pill">Human summary</span>
+              <span class="pill">Raw diff</span>
+            </div>
+          </div>
+
+          <div class="body dense-layout">
+            <aside class="sidebar">
+              <div class="panel">
+                <strong>Ritual</strong>
+                <div class="small">Work shutdown</div>
+              </div>
+              <div class="panel">
+                <strong>Artifacts touched</strong>
+                <ul>
+                  <li><code>today</code></li>
+                  <li><code>projects/algedonia/next-steps</code></li>
+                  <li><code>journal</code></li>
+                </ul>
+              </div>
+            </aside>
+
+            <div class="content review-shell">
+              <div class="panel summary">
+                <strong>Three changes are ready to commit.</strong>
+                <ul>
+                  <li>Marked the main work commitment complete in <code>today</code>.</li>
+                  <li>Updated the next resumption step for the project.</li>
+                  <li>Appended a short note about scope-expansion risk after visible progress.</li>
+                </ul>
+              </div>
+
+              <div class="panel">
+                <strong>Why these changes are sensible</strong>
+                <ul>
+                  <li>The work artifact now matches reality.</li>
+                  <li>Tomorrow has a cleaner starting point.</li>
+                  <li>The journal captures a pattern worth watching without changing the plan itself.</li>
+                </ul>
+              </div>
+
+              <div class="panel diff-card">
+                <strong>Raw diff</strong>
+                <div class="micro-note">Useful when you want to inspect exact artifact changes. Not required for normal review.</div>
+                <div class="diff-table">
+                  <div class="diff-row">
+                    <div class="diff-key">today</div>
+                    <div class="diff-val plus">+ Review feature shipped to review</div>
+                  </div>
+                  <div class="diff-row">
+                    <div class="diff-key">next-step</div>
+                    <div class="diff-val minus">- Design notification layer</div>
+                  </div>
+                  <div class="diff-row">
+                    <div class="diff-key">next-step</div>
+                    <div class="diff-val plus">+ Triage feedback and clarify daemon ownership boundary</div>
+                  </div>
+                  <div class="diff-row">
+                    <div class="diff-key">journal</div>
+                    <div class="diff-val plus">+ Good momentum, but tendency to broaden scope after a visible win</div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="panel">
+                <strong>Decision</strong>
+                <div class="small">
+                  The point is not to hand-author state. The point is to review a
+                  state transition that Worldly prepared for you.
+                </div>
+                <div style="margin-top:16px; display:flex; gap:12px; flex-wrap:wrap;">
+                  <span class="cta">Commit changes</span>
+                  <span class="cta secondary">Discard</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <section>
+        <div class="section-head">
+          <h2>4. Mobile Touchpoints</h2>
+          <span>Phone frames · quick capture in, clear structure out</span>
+        </div>
+
+        <div class="mobile-grid">
+          <article class="screen phone">
+            <div class="topbar">
+              <div class="brand">
+                <span class="dot"></span>
+                <span class="meta">Capture</span>
+              </div>
+              <span class="pill">Mobile</span>
+            </div>
+            <div class="body">
+              <h3>What just became real?</h3>
+              <p class="subtle">
+                The phone view should feel like a note to yourself, not a tiny task
+                manager.
+              </p>
+              <div class="panel" style="margin-top:16px;">
+                <div class="small">
+                  “Need to call the landlord tomorrow. Also too drained for serious
+                  evening work.”
+                </div>
+              </div>
+              <div class="mobile-actions">
+                <span class="cta">Accept</span>
+                <span class="cta secondary">Plan tonight</span>
+              </div>
+              <div class="bottom-sheet">
+                <strong>Worldly would stage</strong>
+                <ul>
+                  <li>Add landlord follow-up to inbox</li>
+                  <li>Append low-energy note to journal</li>
+                </ul>
+              </div>
+            </div>
+          </article>
+
+          <article class="screen phone">
+            <div class="topbar">
+              <div class="brand">
+                <span class="dot"></span>
+                <span class="meta">Grounding</span>
+              </div>
+              <span class="pill">Archetype</span>
+            </div>
+            <div class="body">
+              <h3>Let’s get current again.</h3>
+              <p class="subtle">
+                One journey archetype, not the product identity. Used when the
+                system feels stale or uncertain.
+              </p>
+              <div class="panel" style="margin-top:16px;">
+                <strong>Worldly</strong>
+                <div class="small">
+                  Two inbox items look stale. One project thread still looks live.
+                  Which of these still matters this week?
+                </div>
+              </div>
+              <div class="panel" style="margin-top:12px; background:linear-gradient(180deg, rgba(142,156,124,0.12), rgba(255,255,255,0.82));">
+                <strong>Proposed state</strong>
+                <ul>
+                  <li>Drop one expired task</li>
+                  <li>Keep bank task in inbox</li>
+                  <li>Mark project X as the only live personal priority</li>
+                </ul>
+              </div>
+              <div class="mobile-actions">
+                <span class="cta">Accept refresh</span>
+                <span class="cta secondary">Keep talking</span>
+              </div>
+            </div>
+          </article>
+
+          <article class="screen phone">
+            <div class="topbar">
+              <div class="brand">
+                <span class="dot"></span>
+                <span class="meta">Lenspacks</span>
+              </div>
+              <span class="pill">Portable logic</span>
+            </div>
+            <div class="body">
+              <h3>Use a lens, not a lecture.</h3>
+              <div class="panel" style="margin-top:16px;">
+                <strong>Daily realism check</strong>
+                <div class="small">
+                  Checks for optimism inflation, hidden carry cost, and plans that
+                  conflict with recent energy patterns.
+                </div>
+                <div style="margin-top:14px;">
+                  <span class="pill">Applied during planning</span>
+                </div>
+              </div>
+              <div class="panel" style="margin-top:12px;">
+                <strong>Other available lenses</strong>
+                <ul>
+                  <li>Munger inversion</li>
+                  <li>Founder decision hygiene</li>
+                  <li>Relationship repair check-in</li>
+                </ul>
+              </div>
+              <div class="mobile-actions">
+                <span class="cta secondary">Why this lens</span>
+              </div>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <p class="footer-note">
+        This wireframe set is intentionally biased toward calmer composition and
+        stronger hierarchy. The main screen is sparse. The dense information lives
+        in planning, review, and history states where the user expects structure.
+      </p>
+    </main>
+  </body>
+</html>
