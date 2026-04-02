@@ -1,7 +1,29 @@
+import { supabase } from "./supabase.js";
+
+async function getAuthHeaders() {
+  if (!supabase) {
+    return {};
+  }
+
+  const {
+    data: { session },
+  } = await supabase.auth.getSession();
+
+  if (!session?.access_token) {
+    return {};
+  }
+
+  return {
+    Authorization: `Bearer ${session.access_token}`,
+  };
+}
+
 async function request(path, options) {
+  const authHeaders = await getAuthHeaders();
   const response = await fetch(path, {
     headers: {
       "Content-Type": "application/json",
+      ...authHeaders,
     },
     ...options,
   });
@@ -17,6 +39,9 @@ async function request(path, options) {
 export const api = {
   getDashboard() {
     return request("/api/dashboard");
+  },
+  getRuntimeStatus() {
+    return request("/api/runtime-status");
   },
   getStagedChange() {
     return request("/api/staged-change");

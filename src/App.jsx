@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { api } from "./api.js";
+import { supabase, supabaseEnabled } from "./supabase.js";
 
 const navItems = [
   { id: "capture", label: "Add" },
@@ -17,26 +18,86 @@ const emptyReview = {
   diff: [],
 };
 
+function getLocalMode() {
+  if (typeof window === "undefined") {
+    return false;
+  }
+
+  return new URLSearchParams(window.location.search).get("local") === "1";
+}
+
 export default function App() {
-  const [auth, setAuth] = useState("signed_out");
-  const [providerConnected, setProviderConnected] = useState(false);
+  const [auth, setAuth] = useState(() => {
+    if (!supabaseEnabled && getLocalMode()) {
+      return "ready";
+    }
+
+    return supabaseEnabled ? "loading_auth" : "signed_out";
+  });
   const [route, setRoute] = useState("capture");
   const [reviewMode, setReviewMode] = useState("summary");
   const [captureText, setCaptureText] = useState("");
   const [toast, setToast] = useState("");
+  const [authEmail, setAuthEmail] = useState("");
+  const [authBusy, setAuthBusy] = useState(false);
+  const [authError, setAuthError] = useState("");
+  const [sessionEmail, setSessionEmail] = useState("");
   const [account, setAccount] = useState({ dateLabel: "Thursday, April 2" });
+  const [runtime, setRuntime] = useState({ connected: false });
   const [current, setCurrent] = useState(null);
   const [review, setReview] = useState(emptyReview);
   const [history, setHistory] = useState([]);
   const [busy, setBusy] = useState(false);
+  const needsAppData = auth === "ready";
 
   useEffect(() => {
+    if (!supabaseEnabled || !supabase) {
+      return undefined;
+    }
+
+    let active = true;
+
+    supabase.auth.getSession().then(({ data }) => {
+      if (!active) return;
+      const session = data.session;
+      if (session) {
+        setSessionEmail(session.user.email ?? "");
+        setAuth("ready");
+      } else {
+        setAuth("signed_out");
+      }
+    });
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (session) {
+        setSessionEmail(session.user.email ?? "");
+        setAuth("ready");
+      } else {
+        setSessionEmail("");
+        setAuth("signed_out");
+      }
+    });
+
+    return () => {
+      active = false;
+      subscription.unsubscribe();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!needsAppData) {
+      return undefined;
+    }
+
     let cancelled = false;
 
     async function load() {
       const data = await api.getDashboard();
       if (cancelled) return;
       setAccount(data.account);
+      setRuntime(data.runtime || { connected: false });
       setCurrent(data.current);
       setReview(data.stagedChange || emptyReview);
       setHistory(data.history);
@@ -46,7 +107,7 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [needsAppData]);
 
   useEffect(() => {
     if (!toast) return undefined;
@@ -83,13 +144,46 @@ export default function App() {
     setToast("Draft thrown away.");
   }
 
-  if (!current) {
+  async function sendEmailLink() {
+    if (!supabase) return;
+    setAuthBusy(true);
+    setAuthError("");
+
+    const { error } = await supabase.auth.signInWithOtp({
+      email: authEmail,
+      options: {
+        emailRedirectTo: window.location.origin,
+      },
+    });
+
+    setAuthBusy(false);
+    if (error) {
+      setAuthError(error.message);
+      return;
+    }
+
+    setToast("Check your email for the sign-in link.");
+  }
+
+  async function signOut() {
+    if (supabase) {
+      await supabase.auth.signOut();
+    }
+    setCurrent(null);
+    setReview(emptyReview);
+    setHistory([]);
+    setRuntime({ connected: false });
+    setAuth("signed_out");
+    setToast("Signed out.");
+  }
+
+  if (auth === "loading_auth") {
     return <div className="loading-shell">Loading…</div>;
   }
 
-  return (
-    <>
-      {auth === "signed_out" && (
+  if (auth === "signed_out") {
+    return (
+      <>
         <section className="auth-shell is-active">
           <div className="auth-card auth-landing">
             <div className="brand auth-brand">
@@ -111,83 +205,47 @@ export default function App() {
             <div className="auth-panel">
               <h2>Sign in</h2>
               <p className="microcopy">
-                Your account keeps your notes and lists together. You can pick how
-                it thinks after you sign in.
+                Your account keeps your notes and lists together.
               </p>
-              <div className="auth-actions">
-                <button className="button auth-button" onClick={() => setAuth("setup")}>
-                  Continue with email
-                </button>
-                <button
-                  className="button button-secondary auth-button"
-                  onClick={() => setAuth("setup")}
-                >
-                  Continue with Google
-                </button>
-              </div>
-              <button
-                className="text-link"
-                onClick={() => {
-                  setProviderConnected(false);
-                  setAuth("ready");
-                  setToast("Opened demo mode.");
-                }}
-              >
-                Just show me the demo
-              </button>
+              {supabaseEnabled ? (
+                <>
+                  <div className="auth-fields">
+                    <label className="field">
+                      <span>Email</span>
+                      <input
+                        type="email"
+                        value={authEmail}
+                        onChange={(event) => setAuthEmail(event.target.value)}
+                        placeholder="you@example.com"
+                      />
+                    </label>
+                  </div>
+                  {authError ? <p className="form-error">{authError}</p> : null}
+                  <div className="auth-actions">
+                    <button className="button auth-button" disabled={authBusy} onClick={sendEmailLink}>
+                      Email me a link
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <p className="microcopy">
+                    Supabase is not set up yet. Add `VITE_SUPABASE_URL` and
+                    `VITE_SUPABASE_ANON_KEY` to turn on real login.
+                  </p>
+                </>
+              )}
             </div>
           </div>
         </section>
-      )}
+        <div className={`toast${toast ? " is-visible" : ""}`}>{toast}</div>
+      </>
+    );
+  }
 
-      {auth === "setup" && (
-        <section className="setup-shell is-active">
-          <div className="auth-card">
-            <div className="brand auth-brand">
-              <span className="brand-dot" />
-              <div>
-                <div className="brand-name">Worldly</div>
-                <div className="brand-subtitle">One last step</div>
-              </div>
-            </div>
-
-            <div className="auth-copy">
-              <h1>Choose how Worldly thinks.</h1>
-              <p>You are signed in now. Next, connect a model or skip this for later.</p>
-            </div>
-
-            <div className="auth-panel">
-              <h2>Pick one</h2>
-              <div className="auth-actions auth-actions-stack">
-                <button
-                  className="button auth-button"
-                  onClick={() => {
-                    setProviderConnected(true);
-                    setAuth("ready");
-                    setToast("Model connected.");
-                  }}
-                >
-                  Use OpenAI
-                </button>
-                <button
-                  className="button button-secondary auth-button"
-                  onClick={() => {
-                    setProviderConnected(false);
-                    setAuth("ready");
-                    setToast("You can add a model later.");
-                  }}
-                >
-                  Do this later
-                </button>
-              </div>
-              <p className="microcopy">
-                If you skip, you can still look around. You just will not be able to
-                ask Worldly to think yet.
-              </p>
-            </div>
-          </div>
-        </section>
-      )}
+  return (
+    <>
+      {!current ? <div className="loading-shell">Loading…</div> : null}
 
       <div className="app-shell" style={{ display: auth === "ready" ? "block" : "none" }}>
         <header className="topbar">
@@ -212,17 +270,11 @@ export default function App() {
           </nav>
 
           <div className="topbar-meta">
-            <button className="meta-pill meta-pill-button" onClick={() => setAuth("setup")}>
-              {providerConnected ? "Change model" : "Add model"}
-            </button>
+            {runtime.connected ? <span className="meta-pill">Runtime on</span> : null}
             <span className="meta-pill">{account.dateLabel}</span>
             <button
               className="meta-pill meta-pill-button"
-              onClick={() => {
-                setProviderConnected(false);
-                setAuth("signed_out");
-                setToast("Signed out.");
-              }}
+              onClick={signOut}
             >
               Sign out
             </button>
@@ -321,7 +373,7 @@ export default function App() {
                   <div className="panel panel-strong">
                     <h3>Today</h3>
                     <div className="checklist">
-                      {current.checklist.map((item) => (
+                      {current.checklist.length > 0 ? current.checklist.map((item) => (
                         <div className="check-item" key={`${item.text}-${item.tag}`}>
                           <div className="check-head">
                             <span className="check-bullet" />
@@ -329,17 +381,17 @@ export default function App() {
                           </div>
                           <span className={`tag ${item.tagClass}`.trim()}>{item.tag}</span>
                         </div>
-                      ))}
+                      )) : <p className="microcopy">Nothing here yet.</p>}
                     </div>
                   </div>
 
                   <div className="panel">
                     <h3>Why</h3>
-                    <ul>
+                    {current.why.length > 0 ? <ul>
                       {current.why.map((item) => (
                         <li key={item}>{item}</li>
                       ))}
-                    </ul>
+                    </ul> : <p className="microcopy">A reason will show up here after you make a plan.</p>}
                   </div>
                 </div>
               </div>
@@ -377,32 +429,32 @@ export default function App() {
                   </div>
                   <div className="panel">
                     <h3>This will change</h3>
-                    <ul>
+                    {review.artifacts.length > 0 ? <ul>
                       {review.artifacts.map((item) => (
                         <li key={item}>{item}</li>
                       ))}
-                    </ul>
+                    </ul> : <p className="microcopy">Nothing is waiting right now.</p>}
                   </div>
                 </aside>
 
                 <div className="review-column">
                   <div className="panel panel-accent">
                     <h3>{review.title}</h3>
-                    <ul>
+                    {review.summary.length > 0 ? <ul>
                       {review.summary.map((item) => (
                         <li key={item}>{item}</li>
                       ))}
-                    </ul>
+                    </ul> : <p className="microcopy">Write a note or start a plan to make changes.</p>}
                   </div>
 
                   {reviewMode === "summary" && (
                     <div className="panel">
                       <h3>Why this is okay</h3>
-                      <ul>
+                      {review.rationale.length > 0 ? <ul>
                         {review.rationale.map((item) => (
                           <li key={item}>{item}</li>
                         ))}
-                      </ul>
+                      </ul> : <p className="microcopy">There is nothing to explain yet.</p>}
                     </div>
                   )}
 
@@ -414,12 +466,12 @@ export default function App() {
                         not need it.
                       </p>
                       <div className="diff-table">
-                        {review.diff.map((item, index) => (
+                        {review.diff.length > 0 ? review.diff.map((item, index) => (
                           <div className="diff-row" key={`${item.key}-${item.value}-${index}`}>
                             <div className="diff-key">{item.key}</div>
                             <div className={`diff-val ${item.kind}`}>{item.value}</div>
                           </div>
-                        ))}
+                        )) : <p className="microcopy">No exact changes yet.</p>}
                       </div>
                     </div>
                   )}
@@ -453,13 +505,16 @@ export default function App() {
                 </div>
               </div>
               <div className="history-list">
-                {history.map((item) => (
+                {history.length > 0 ? history.map((item) => (
                   <div className="panel history-item" key={`${item.title}-${item.meta}`}>
                     <div className="history-title">{item.title}</div>
                     <div className="history-meta">{item.meta}</div>
                     <div className="microcopy">{item.summary}</div>
                   </div>
-                ))}
+                )) : <div className="panel history-item">
+                  <div className="history-title">Nothing yet</div>
+                  <div className="microcopy">When you save changes, they will show up here.</div>
+                </div>}
               </div>
             </section>
           )}

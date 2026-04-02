@@ -19,16 +19,14 @@ function expectFullWidth(metrics) {
 }
 
 test.describe("desktop layout width", () => {
-  test("signed-out shell fills the desktop viewport", async ({ page }) => {
+  test("landing shell fills the desktop viewport", async ({ page }) => {
     await page.goto("/");
     await page.waitForSelector(".auth-card");
-
     expectFullWidth(await getMetrics(page, ".auth-card"));
   });
 
   test("signed-in shell fills the desktop viewport", async ({ page }) => {
-    await page.goto("/");
-    await page.getByRole("button", { name: "Just show me the demo" }).click();
+    await page.goto("/?local=1");
     await page.waitForSelector(".topbar");
 
     expectFullWidth(await getMetrics(page, ".topbar"));
@@ -36,8 +34,7 @@ test.describe("desktop layout width", () => {
   });
 
   test("history screen uses the full shell width", async ({ page }) => {
-    await page.goto("/");
-    await page.getByRole("button", { name: "Just show me the demo" }).click();
+    await page.goto("/?local=1");
     await page.getByRole("button", { name: "Past", exact: true }).click();
     await page.waitForSelector(".history-list");
 

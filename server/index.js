@@ -1,4 +1,5 @@
 import express from "express";
+import { createClient } from "@supabase/supabase-js";
 import {
   commitStagedChange,
   discardStagedChange,
@@ -7,10 +8,45 @@ import {
   getStagedChange,
   stageCapture,
 } from "./repo.js";
+import { getRuntimeStatus } from "./runtime.js";
 
 const app = express();
+const supabaseUrl = process.env.SUPABASE_URL;
+const supabaseAnonKey = process.env.SUPABASE_ANON_KEY;
+const supabaseServiceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+const supabaseAdmin =
+  supabaseUrl && supabaseServiceRoleKey
+    ? createClient(supabaseUrl, supabaseServiceRoleKey, {
+        auth: { autoRefreshToken: false, persistSession: false },
+      })
+    : null;
 
 app.use(express.json());
+
+app.use(async (req, res, next) => {
+  if (!supabaseAdmin || req.path === "/api/health") {
+    next();
+    return;
+  }
+
+  const authHeader = req.header("authorization");
+  if (!authHeader?.startsWith("Bearer ")) {
+    res.status(401).json({ error: "missing_auth", message: "Missing bearer token" });
+    return;
+  }
+
+  const token = authHeader.slice("Bearer ".length);
+  const { data, error } = await supabaseAdmin.auth.getUser(token);
+
+  if (error || !data.user) {
+    res.status(401).json({ error: "invalid_auth", message: "Invalid session token" });
+    return;
+  }
+
+  req.user = data.user;
+  next();
+});
 
 app.get("/api/health", async (_req, res) => {
   await ensureSeedData();
@@ -20,7 +56,16 @@ app.get("/api/health", async (_req, res) => {
 app.get("/api/dashboard", async (_req, res, next) => {
   try {
     await ensureSeedData();
-    res.json(await getDashboard());
+    const [dashboard, runtime] = await Promise.all([getDashboard(), getRuntimeStatus()]);
+    res.json({ ...dashboard, runtime });
+  } catch (error) {
+    next(error);
+  }
+});
+
+app.get("/api/runtime-status", async (_req, res, next) => {
+  try {
+    res.json(await getRuntimeStatus());
   } catch (error) {
     next(error);
   }

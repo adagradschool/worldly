@@ -1,0 +1,41 @@
+services:
+  - type: web
+    name: openclaw
+    runtime: docker
+    plan: pro
+    rootDir: deploy/openclaw-render
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    buildFilter:
+      paths:
+        - deploy/openclaw-render/**
+        - render.yaml
+    envVars:
+      - key: PORT
+        value: "10000"
+      - key: NODE_OPTIONS
+        value: "--max-old-space-size=3072"
+      - key: OPENCLAW_STATE_DIR
+        value: /data/.openclaw
+      - key: OPENCLAW_WORKSPACE_DIR
+        value: /data/workspace
+      - key: OPENCLAW_GATEWAY_TOKEN
+        generateValue: true
+      # Optional shared-provider fallback keys. Leave unset if users will
+      # connect their own providers through OAuth or account-linked auth.
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: OPENROUTER_API_KEY
+        sync: false
+      - key: MOONSHOT_API_KEY
+        sync: false
+      - key: MINIMAX_API_KEY
+        sync: false
+    disk:
+      name: openclaw-data
+      mountPath: /data
+      sizeGB: 5

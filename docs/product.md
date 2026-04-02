@@ -110,6 +110,14 @@ The assistant should reason over explicit artifacts, not rely on the user to rem
 
 New domains should come in as `lenspacks` over the same core context model.
 
+### 6. The App Comes First, The Runtime Is Optional
+
+The main product should work as a normal application.
+
+Users should be able to sign in, capture notes, make plans, review changes, commit state, and use lenspacks without needing any agent runtime.
+
+If a runtime is connected later, it should expand execution and automation capabilities without redefining the core product.
+
 ## Core Entities
 
 The first version should support these core artifacts:
@@ -230,6 +238,10 @@ The system should feel:
 - frictionless during input,
 - structured during synthesis,
 - and transparent during review.
+
+An external runtime is optional.
+
+Core workflows should remain available even when no runtime is connected.
 
 ## Write Model
 

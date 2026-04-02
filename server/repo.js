@@ -23,91 +23,18 @@ const seed = {
   account: {
     dateLabel: "Thursday, April 2",
   },
-  commits: [
-    {
-      title: "Made today's plan",
-      meta: "Today · saved",
-      summary: "Set two real work items, one maybe item, and one clear not-today line.",
-    },
-    {
-      title: "End of day check",
-      meta: "Yesterday · saved",
-      summary:
-        "Wrote down low energy, dropped extra evening work, and kept one home task in the inbox.",
-    },
-    {
-      title: "End of work check",
-      meta: "Yesterday · saved",
-      summary:
-        "Wrote what got done, what comes next, and a note about trying to do too much after a win.",
-    },
-  ],
-  stagedChange: {
-    ritual: "End of work check",
-    title: "Three changes are ready to save.",
-    summary: [
-      "Marked your main work item as done in Today.",
-      "Updated the next small step for the project.",
-      "Added a short note about trying to do too much after a win.",
-    ],
-    rationale: [
-      "Now your list matches what really happened.",
-      "Tomorrow will be easier to start.",
-      "The note helps you notice a pattern without changing the whole plan.",
-    ],
-    artifacts: ["today", "project next step", "journal"],
-    diff: [
-      { key: "today", value: "+ Review feature shipped to review", kind: "plus" },
-      { key: "next-step", value: "- Design notification layer", kind: "minus" },
-      {
-        key: "next-step",
-        value: "+ Triage feedback and clarify daemon ownership boundary",
-        kind: "plus",
-      },
-      {
-        key: "journal",
-        value: "+ Good momentum, but tendency to broaden scope after a visible win",
-        kind: "plus",
-      },
-    ],
-  },
+  commits: [],
+  stagedChange: null,
   today: {
-    summary:
-      "You have two real work items today. One home task can happen if you still have energy. Big extra plans are off the list tonight.",
-    status: "Kept the plan honest",
-    context: [
-      "4 things to sort",
-      "3 work items still open",
-      "1 good slot after work",
-    ],
-    energy_summary:
-      "Your notes say late plans usually fall apart after long work days.",
-    bias_summary: "You often add extra work after a win.",
-    why: [
-      "This matches how your energy has really been going.",
-      "It keeps the most important work moving.",
-      "It cuts the part you were least likely to do.",
-    ],
-    items: [
-      { text: "Finish the review feature today.", tag: "Main", tagClass: "" },
-      {
-        text: "Write a short note for tomorrow before you stop.",
-        tag: "For later",
-        tagClass: "",
-      },
-      {
-        text: "Call the bank only if work ends before 7pm.",
-        tag: "If you can",
-        tagClass: "optional",
-      },
-      {
-        text: "No side-project work tonight.",
-        tag: "Not today",
-        tagClass: "not-today",
-      },
-    ],
+    summary: "",
+    status: "",
+    context: [],
+    energy_summary: "",
+    bias_summary: "",
+    why: [],
+    items: [],
   },
-  inbox: ["Review feedback from the design pass", "Call the bank", "Refine history layout", "Write tomorrow note"],
+  inbox: [],
 };
 
 export async function ensureSeedData() {
@@ -130,8 +57,7 @@ export async function ensureSeedData() {
     [
       "# Preferences",
       "",
-      "- Avoid big late-night plans after long work days.",
-      "- Keep daily plans small enough to trust.",
+      "",
     ].join("\n"),
   );
   await writeMarkdownIfMissing(
@@ -146,26 +72,8 @@ export async function ensureSeedData() {
       ...seed.today.why.map((item) => `- ${item}`),
     ].join("\n"),
   );
-  await writeMarkdownIfMissing(
-    path.join(paths.journalDir, "2026-04-01-evening.md"),
-    { mood: "tired", energy: "low" },
-    "Good progress today, but I am overestimating evening capacity again.",
-  );
-  await writeMarkdownIfMissing(
-    path.join(paths.doneDir, "2026-04-01.md"),
-    {},
-    "- Review feature shipped to review\n- Wrote down low energy after work",
-  );
-  await writeMarkdownIfMissing(
-    paths.projectContext,
-    {},
-    "# Worldly context\n\nThe product should feel warm on input and structured on output.",
-  );
-  await writeMarkdownIfMissing(
-    paths.projectNextSteps,
-    {},
-    "# Next steps\n\n- Triage feedback and clarify daemon ownership boundary",
-  );
+  await writeMarkdownIfMissing(paths.projectContext, {}, "# Context\n");
+  await writeMarkdownIfMissing(paths.projectNextSteps, {}, "# Next steps\n");
 }
 
 export async function getDashboard() {
@@ -307,14 +215,16 @@ async function readCurrentState() {
 
   return {
     context: [
-      `${countBullets(inbox.content)} things to sort`,
+      countBullets(inbox.content) > 0 ? `${countBullets(inbox.content)} things to sort` : "Nothing waiting",
       ...(today.data.context ?? []).slice(1),
     ],
-    energySummary: today.data.energy_summary,
-    biasSummary: today.data.bias_summary,
-    title: "Today is set.",
-    summary: today.data.summary,
-    status: today.data.status,
+    energySummary: today.data.energy_summary || "You have not written any energy notes yet.",
+    biasSummary: today.data.bias_summary || "Nothing to watch yet.",
+    title: (today.data.items ?? []).length > 0 ? "Today is set." : "Nothing planned yet.",
+    summary:
+      today.data.summary ||
+      "Write what is on your mind, then make a plan when you are ready.",
+    status: today.data.status || "Start with a note or make a plan.",
     why: today.data.why ?? [],
     checklist: today.data.items ?? [],
   };
@@ -392,7 +302,7 @@ function truncate(text, limit) {
 }
 
 function extractFirstSentence(text) {
-  if (!text) return "Finish the review feature today.";
+  if (!text) return "Start with one small thing today.";
   const first = text
     .split(/[.!?]/)
     .map((part) => part.trim())

@@ -15,13 +15,14 @@ the user interacts through *Worldly*, while artifacts remain the durable and tra
 
 ## High-Level Architecture
 
-The system can be understood in five layers:
+The system can be understood in six layers:
 
 1. Clients and surfaces
 2. Worldly application API
 3. Reasoning engine
 4. State and history layer
 5. Provider adapter layer
+6. Optional agent runtime layer
 
 ## 1. Clients and Surfaces
 
@@ -188,6 +189,36 @@ Initial possibilities:
 - future managed inference
 
 Even if a user connects Codex OAuth, that provider connection should remain attached to the *Worldly* account rather than replace *Worldly* account identity.
+
+## 6. Optional Agent Runtime Layer
+
+This layer is deliberately optional.
+
+The main *Worldly* product should work without any external agent runtime. Core workflows such as capture, planning, review, journaling, commits, and lenspack application should all remain available with only the application API, the database, and model inference.
+
+The runtime layer exists for capabilities that are genuinely execution-oriented:
+
+- browsing and web research
+- long-running background jobs
+- messaging bridges
+- automation against external tools
+- secure tool execution
+
+This creates a clean split:
+
+- *Worldly* is the system of record and reasoning layer
+- the runtime is a pluggable execution layer
+
+That allows the product to ship as a normal web application first, while preserving the option to attach OpenClaw, Moltworker, or another runtime later.
+
+The application API should talk to the runtime through a narrow interface:
+
+- runtime status
+- declared capabilities
+- task dispatch
+- task result retrieval
+
+If no runtime is connected, the product should still function normally. Runtime-backed actions should simply be unavailable or deferred.
 
 ## Data Model
 

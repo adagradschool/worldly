@@ -10,7 +10,7 @@ packages = ["nodejs", "npm", "git", "bash"]
 
 [services.web]
 install = "cd /workspace && npm install"
-command = "cd /workspace && npm run dev:client"
+command = "cd /workspace && npm run dev:client -- --host 0.0.0.0"
 port = 4174
 restart = "on-failure"
 cache = ["node_modules"]
