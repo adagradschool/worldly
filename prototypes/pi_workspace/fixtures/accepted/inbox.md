@@ -1,0 +1,2 @@
+- Check out Coasts for Algedonia - https://github.com/coast-guard/coasts
+- Email Max about equity window before it slips

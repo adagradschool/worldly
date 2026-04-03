@@ -1,0 +1,116 @@
+[
+  {
+    "id": "capture_basic",
+    "suite": "smoke",
+    "turns": [
+      {
+        "command": "capture",
+        "prompt": "Pay electricity bill tomorrow morning."
+      }
+    ],
+    "expectChangedFiles": ["inbox.md"],
+    "expectContains": {
+      "inbox.md": ["Pay electricity bill tomorrow morning"]
+    }
+  },
+  {
+    "id": "capture_conversation_enriches_item",
+    "suite": "smoke",
+    "turns": [
+      {
+        "command": "capture",
+        "prompt": "Call Daniela Castillo tomorrow morning."
+      },
+      {
+        "prompt": "This is to cancel the old renter's insurance policy."
+      }
+    ],
+    "expectChangedFiles": ["inbox.md"],
+    "expectContains": {
+      "inbox.md": ["Daniela Castillo", "cancel the old renter's insurance"]
+    }
+  },
+  {
+    "id": "capture_journal_edit",
+    "suite": "smoke",
+    "turns": [
+      {
+        "command": "capture",
+        "prompt": "Add this to my boringly reliable journal: I should bite reality instead of shaperotating when I feel tempted by novelty."
+      },
+      {
+        "prompt": "This especially shows up when I scroll X and collect patterns instead of shipping."
+      }
+    ],
+    "expectChangedFiles": ["journal/boringly_reliable.md"],
+    "expectContains": {
+      "journal/boringly_reliable.md": ["bite reality", "scroll X"]
+    }
+  },
+  {
+    "id": "start_preserves_today_structure",
+    "suite": "smoke",
+    "turns": [
+      {
+        "command": "start",
+        "prompt": ""
+      }
+    ],
+    "expectChangedFiles": ["today.md", "inbox.md"],
+    "expectContains": {
+      "today.md": ["## Pre-work", "## Work", "## Post-work"],
+      "inbox.md": ["Check out Coasts for Algedonia"]
+    }
+  },
+  {
+    "id": "stop_appends_open_loop",
+    "suite": "smoke",
+    "turns": [
+      {
+        "command": "stop",
+        "prompt": "Work is done. I had a hard day. Add this open loop: call landlord on Friday morning about the lease."
+      }
+    ],
+    "expectChangedFilesAny": ["done/2026-04-02.md", "inbox.md"],
+    "expectContains": {
+      "inbox.md": ["call landlord on Friday morning about the lease"]
+    }
+  },
+  {
+    "id": "weekly_updates_grounded_state",
+    "suite": "stretch",
+    "turns": [
+      {
+        "command": "weekly",
+        "prompt": "Next week's priorities are Sensor Phase 1.5 and shipping Worldly UX design by the weekend."
+      }
+    ],
+    "expectChangedFilesAny": ["preferences.md", "projects/worldly/next-steps.md", "projects/promptlayer/next-steps.md"]
+  },
+  {
+    "id": "weekly_question_loop",
+    "suite": "smoke",
+    "turns": [
+      {
+        "command": "weekly-questions",
+        "prompt": ""
+      },
+      {
+        "prompt": "Top priorities: Sensor Phase 1.5 and shipping Worldly UX design by the weekend. Deadline: call Satvik on Saturday. What felt off: too much novelty seeking and low evening energy."
+      }
+    ],
+    "turnExpectations": [
+      {
+        "changedFilesExact": [],
+        "assistantMustContain": ["priority", "deadline", "felt off"]
+      },
+      null
+    ],
+    "expectChangedFilesAny": ["preferences.md", "projects/worldly/next-steps.md", "projects/promptlayer/next-steps.md"],
+    "expectContainsAny": {
+      "preferences.md": ["novelty", "evening energy"],
+      "projects/worldly/next-steps.md": ["Ship by end of weekend"],
+      "projects/promptlayer/next-steps.md": ["Sensor"]
+    }
+  }
+]

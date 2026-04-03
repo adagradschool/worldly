@@ -1,0 +1,15 @@
+{
+  "name": "pi-workspace-prototype",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "run": "node run-agent.mjs"
+  },
+  "dependencies": {
+    "@mariozechner/pi-coding-agent": "^0.64.0",
+    "@mariozechner/pi-agent-core": "^0.64.0",
+    "@mariozechner/pi-ai": "^0.64.0",
+    "@sinclair/typebox": "^0.34.41",
+    "dotenv": "^16.6.1"
+  }
+}

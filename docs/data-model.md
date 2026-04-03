@@ -13,7 +13,7 @@ This means the model cannot be only documents and cannot be only normalized rows
 
 It needs:
 
-- immutable artifact versions,
+- immutable workspace snapshots,
 - relational workflow state,
 - and a clear boundary between accepted state and proposed state.
 
@@ -26,11 +26,11 @@ User-visible artifacts should be canonical as Markdown.
 The product may render them beautifully, but the source of truth should remain document-like and
 inspectable.
 
-### 2. Artifact History and Semantic History Are Different
+### 2. Workspace History and Semantic History Are Different
 
-Raw artifact versions answer:
+Raw workspace snapshots answer:
 
-- what changed in the document
+- what changed in the filesystem-backed workspace
 
 Semantic commits answer:
 
@@ -74,7 +74,8 @@ Use Postgres for:
 
 - users
 - projects
-- artifact metadata
+- artifact metadata and extracted current content
+- workspace snapshot metadata and current pointers
 - ritual runs
 - staged changes
 - commits
@@ -85,11 +86,13 @@ Use Postgres for:
 
 Use S3-compatible object storage for:
 
-- immutable Markdown artifact blobs
+- immutable accepted workspace snapshots
+- immutable draft workspace snapshots while a ritual is open
 
 Important:
 
-- use immutable object keys per artifact version
+- use immutable object keys per snapshot
+- treat the workspace snapshot as the runtime hydration primitive
 - do not make bucket versioning the core application abstraction
 
 ## 3. Retrieval Store
@@ -147,6 +150,7 @@ Examples:
 - `preferences`
 - `journal_entry`
 - `done_entry`
+- `conversation_thread`
 - `project_context`
 - `project_next_steps`
 
@@ -155,6 +159,8 @@ Notes:
 - singleton artifacts such as `today`, `inbox`, and `preferences` usually have one active row
   per user
 - repeated artifacts such as `journal_entry` and `done_entry` may have many rows
+- the current ritual thread and past conversations are also artifacts, not just transient runtime
+  objects
 
 ## ArtifactVersion
 
@@ -178,6 +184,28 @@ Notes:
 - `object_key` points to the immutable blob in object storage
 - `content_text` remains useful for indexing and diff computation
 - `content_json` is optional and derived, never the sole canonical form
+
+## WorkspaceSnapshot
+
+Represents one immutable filesystem snapshot for a user.
+
+Fields:
+
+- `id`
+- `user_id`
+- `object_key`
+- `snapshot_sha256`
+- `kind` (`accepted` or `draft`)
+- `base_snapshot_id` nullable
+- `source_commit_id` nullable
+- `created_at`
+
+Notes:
+
+- this is the object the runtime hydrates into an isolated draft directory
+- accepted snapshots represent canonical accepted state
+- draft snapshots may exist while a ritual is still open
+- CRUD derives artifact-level extracts from the snapshot into relational rows
 
 ## Project
 
@@ -240,6 +268,8 @@ Suggested statuses:
 Notes:
 
 - this is the stable workflow object the frontend can resume or inspect
+- a ritual run may reference and update a `conversation_thread` artifact that stores the visible
+  transcript for the current or past conversation
 
 ## AgentRunEvent
 
