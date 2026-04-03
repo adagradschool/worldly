@@ -1,599 +1,341 @@
 # System Design
 
-## Overview
+## Goal
 
-*Worldly* should be designed as a layered system that combines:
+*Worldly* is a web application with one durable source of truth:
 
-- a built-in GTD-inspired context-creation layer,
-- a reasoning and calibration engine,
-- staged state transitions with review-before-commit,
-- and multi-surface access over one coherent account and state model.
+- canonical Markdown artifacts,
+- staged semantic changes,
+- and accepted semantic commits.
 
-The core design principle is:
+The system should support a calm frontend, a boring CRUD layer, and a separate long-running
+agent runtime without letting the agent become the system of record.
 
-the user interacts through *Worldly*, while artifacts remain the durable and transparent substrate of truth.
+## Core Invariants
 
-## High-Level Architecture
+1. Canonical user state is Markdown-first.
+2. The agent never directly mutates accepted state.
+3. Every meaningful mutation is first staged, then reviewed, then accepted.
+4. Semantic history is first-class and distinct from raw artifact version history.
+5. The frontend streams what the agent is doing, but the product does not expose raw
+   chain-of-thought.
 
-The system can be understood in six layers:
+## Top-Level Architecture
 
-1. Clients and surfaces
-2. Worldly application API
-3. Reasoning engine
-4. State and history layer
-5. Provider adapter layer
-6. Optional agent runtime layer
+The system has four primary runtime components:
 
-## 1. Clients and Surfaces
+1. Frontend
+2. CRUD backend
+3. Agent runtime
+4. Storage
 
-These are the interfaces through which the user interacts with the system.
+There is also one derived subsystem:
 
-Initial surfaces:
+5. Retrieval and indexing
 
-- web app
-- mobile-friendly web interface
-- terminal or chat-style interface
+## 1. Frontend
 
-Possible later surfaces:
-
-- OpenClaw-backed delivery surfaces
-- native mobile app
-- messaging surfaces
-
-The product should preserve one coherent state model across all surfaces.
-
-## 2. Worldly Application API
-
-This layer owns the product's identity, orchestration, and application logic.
+The frontend is a mobile-first web application.
 
 Responsibilities:
 
-- user authentication and session management
-- account creation and lifecycle
-- provider connection management
-- artifact retrieval and storage
-- ritual execution requests
-- staging and review of proposed changes
-- commit and discard operations
-- lenspack management
-- retrieval and summarization orchestration
+- app shell and routing
+- ritual thread UI
+- streaming progress and assistant output
+- staged review UI
+- document views for artifacts
+- auth session handling
+- commit / reset actions
 
-Important separation:
+The frontend should not talk directly to the database or object storage.
 
-*Worldly* account auth must remain separate from inference provider auth.
+It talks to:
 
-`worldly` auth determines:
+- the CRUD backend for all application state
+- the agent runtime only through backend-issued run identifiers or proxied streams
 
-- user identity
-- account ownership
-- access to personal state
-- access to surfaces and devices
+## 2. CRUD Backend
 
-Provider auth determines:
-
-- which model provider this account uses
-- what credentials or OAuth token should be used for inference
-
-The first version should use one provider connection per account with a strong default and no per-ritual provider selection.
-
-## 3. Reasoning Engine
-
-This is the core intelligence layer.
-
-It is responsible for:
-
-- constructing a working world model from artifacts
-- selecting relevant current context
-- selectively retrieving historical context when needed
-- running rituals
-- applying lenspacks
-- generating structured outputs
-- producing proposed state updates
-- generating human-readable review summaries
-
-The reasoning engine should primarily reason over current canonical state.
-
-History should be used selectively for workflows that are inherently longitudinal, such as:
-
-- re-grounding when the system is stale or out of sync
-- weekly review
-- plan versus outcome review
-- behavior-pattern analysis
-
-This reduces cost, avoids narrative overfitting, and keeps common interactions fast and grounded.
-
-## 4. State and History Layer
-
-This layer stores both the user's durable artifacts and the semantic history of state transitions.
-
-It should support:
-
-- canonical artifacts
-- staged change sets
-- linear semantic commit history
-- retrieval indexes
-
-### Canonical Artifacts
-
-The canonical artifacts represent the current accepted state of the user's personal system.
-
-Initial artifacts:
-
-- `inbox`
-- `today`
-- `done`
-- `preferences`
-- `journal`
-- `projects.context`
-- `projects.next_steps`
-
-These can be stored in a human-inspectable format such as Markdown or structured documents with Markdown-compatible export.
-
-### Staged Change Sets
-
-Rituals should not directly mutate canonical state.
-
-Instead, a ritual should produce a `StagedChangeSet` containing:
-
-- proposed modifications to one or more artifacts
-- a semantic summary of changes
-- optional raw diffs
-- metadata about the ritual run
-
-The user then reviews and either:
-
-- commits the change set
-- or discards it
-
-### Linear Semantic Commit History
-
-Accepted change sets should become commits in a linear history.
-
-There should be no exposed branching model.
-
-Each commit should represent a semantic state transition, not just a file patch.
-
-Suggested commit metadata:
-
-- `id`
-- `user_id`
-- `parent_commit_id`
-- `timestamp`
-- `ritual_type`
-- `user_intent`
-- `artifacts_touched`
-- `lenspacks_applied`
-- `summary`
-- `accepted_by_user`
-
-This history should be queryable as a first-class source for reflection and meta-reasoning.
-
-## 5. Provider Adapter Layer
-
-This layer encapsulates inference-provider-specific concerns.
+The CRUD backend is the product API and the system-of-record layer.
 
 Responsibilities:
 
-- invoking models
-- handling provider-specific auth
-- retrying and error normalization
-- model selection and routing
-- cost and usage tracking if needed later
+- auth verification
+- user/session lookup
+- CRUD for projects, artifacts, and preferences
+- staged change lifecycle
+- commit / discard / reset operations
+- signed URLs or object mediation for artifact content
+- query shaping for frontend screens
+- guardrails around what the agent may read and stage
 
-The system should be designed so that provider integration is pluggable.
+This service owns:
 
-Initial possibilities:
-
-- OpenAI Codex OAuth via an external runtime path such as OpenClaw
-- direct API-key-backed providers
-- future managed inference
-
-Even if a user connects Codex OAuth, that provider connection should remain attached to the *Worldly* account rather than replace *Worldly* account identity.
-
-## 6. Optional Agent Runtime Layer
-
-This layer is deliberately optional.
-
-The main *Worldly* product should work without any external agent runtime. Core workflows such as capture, planning, review, journaling, commits, and lenspack application should all remain available with only the application API, the database, and model inference.
-
-The runtime layer exists for capabilities that are genuinely execution-oriented:
-
-- browsing and web research
-- long-running background jobs
-- messaging bridges
-- automation against external tools
-- secure tool execution
-
-This creates a clean split:
-
-- *Worldly* is the system of record and reasoning layer
-- the runtime is a pluggable execution layer
-
-That allows the product to ship as a normal web application first, while preserving the option to attach OpenClaw, Moltworker, or another runtime later.
-
-The application API should talk to the runtime through a narrow interface:
-
-- runtime status
-- declared capabilities
-- task dispatch
-- task result retrieval
-
-If no runtime is connected, the product should still function normally. Runtime-backed actions should simply be unavailable or deferred.
-
-## Data Model
-
-The system should have a small set of first-class objects.
-
-### User
-
-Represents the product account and ownership of state.
-
-Fields:
-
-- `id`
-- `email` or equivalent identity handle
-- `created_at`
-- `settings`
-- `default_provider_connection_id`
-
-### ProviderConnection
-
-Represents the account-level inference provider.
-
-Fields:
-
-- `id`
-- `user_id`
-- `provider_type`
-- `auth_method`
-- `status`
-- `metadata`
-- `created_at`
-- `updated_at`
-
-### Artifact
-
-Represents a canonical artifact for a user.
-
-Fields:
-
-- `id`
-- `user_id`
-- `artifact_type`
-- `path` or logical key
-- `current_content`
-- `updated_at`
-
-### RitualRun
-
-Represents one execution of a ritual before a commit decision.
-
-Fields:
-
-- `id`
-- `user_id`
-- `ritual_type`
-- `user_intent`
-- `started_at`
-- `completed_at`
-- `status`
-- `lenspacks_applied`
-
-### StagedChangeSet
-
-Represents proposed updates generated during a ritual.
-
-Fields:
-
-- `id`
-- `ritual_run_id`
-- `user_id`
-- `summary`
-- `artifact_diffs`
-- `status`
-- `created_at`
-
-### Commit
-
-Represents one accepted state transition in the linear history.
-
-Fields:
-
-- `id`
-- `user_id`
-- `parent_commit_id`
-- `ritual_run_id`
-- `summary`
-- `ritual_type`
-- `artifacts_touched`
-- `lenspacks_applied`
-- `created_at`
-
-### Lenspack
-
-Represents a structured reasoning module.
-
-Fields:
-
-- `id`
-- `name`
-- `source`
-- `description`
-- `when_to_apply`
-- `questions`
-- `failure_modes`
-- `biases_checked`
-- `output_template`
-- `version`
-
-## Storage Strategy
-
-Use two primary storage layers.
-
-### 1. Canonical State Storage
-
-Stores the user's accepted artifacts.
-
-Requirements:
-
-- durable
-- diffable
-- exportable
-- human-inspectable
-
-This could be implemented using:
-
-- structured blobs in object storage,
-- filesystem-backed storage in a user-scoped environment,
-- or database-backed document storage
-
-The exact storage mechanism matters less than preserving inspectability and easy snapshotting.
-
-### 2. Relational Metadata Store
-
-Stores operational metadata such as:
-
-- accounts
-- provider connections
+- artifact registry
+- artifact version metadata
 - ritual runs
 - staged change sets
-- commit metadata
-- lenspack metadata
+- commits
+- project metadata
+- user settings
 
-A relational database such as Postgres is the pragmatic default.
+This service does **not** own long-running reasoning loops.
 
-## Retrieval and Context Assembly
+## 3. Agent Runtime
 
-Naive context stuffing will become expensive and noisy.
+The agent runtime is a separate service from CRUD.
 
-The reasoning layer should assemble context based on workflow type.
+This split is intentional because rituals are long-running, streamed, and interruption-prone.
 
-### Default Retrieval Strategy
+Responsibilities:
 
-For common workflows, retrieve:
+- ritual execution
+- context assembly
+- tool loop execution
+- progress event emission
+- assistant message streaming
+- proposal generation
 
-- current canonical artifacts
-- recent relevant journal entries
-- recent relevant commits
-- project-specific context if applicable
-- applicable preferences
+The runtime should be task-scoped, not an always-on per-user brain.
 
-### History-Heavy Retrieval Strategy
+It should have no independent durable user memory.
 
-For reflection-oriented workflows, additionally retrieve:
+It reads current state and stages proposals through controlled tools.
 
-- semantic commit history over a larger time range
-- plan-versus-outcome evidence
-- recurring ritual summaries
-- older relevant journal and done context
+### Runtime Contract
 
-The history-aware path should be used deliberately, not by default.
+The CRUD backend starts a ritual run and returns a run id.
 
-## Write Model
+The agent runtime then emits structured events such as:
 
-The system should follow a staged write model with review-before-commit.
+- `status`
+- `message_delta`
+- `tool_started`
+- `tool_finished`
+- `proposal_updated`
+- `review_ready`
+- `run_failed`
 
-### Principle
+The frontend renders these as a calm activity stream.
 
-Users should review state transitions, not manually author state.
+### Tool Philosophy
 
-### Flow
+The runtime should not get freeform shell or filesystem access in v1.
 
-1. User initiates a ritual or capture flow
-2. The reasoning engine produces proposed updates
-3. The system writes a staged change set
-4. The user reviews:
-   - human-readable summary by default
-   - raw diffs optionally
-5. The user commits or discards
-6. If committed:
-   - canonical artifacts are updated
-   - a semantic commit is appended
-   - indexes are refreshed
+It should get Worldly-native tools such as:
 
-This provides:
+- `get_artifact`
+- `list_projects`
+- `search_history`
+- `get_today_state`
+- `stage_artifact_change`
+- `stage_multiple_changes`
+- `set_review_summary`
 
-- reversibility
-- transparency
-- trust in model-generated writes
-- and a clear canonical state model
+The runtime proposes changes.
+The CRUD backend owns acceptance.
 
-## Core Sequence Flows
+## 4. Storage
 
-### Quick Capture
+Storage is split between relational metadata and immutable artifact blobs.
 
-1. User submits natural-language capture
-2. API authenticates `worldly` account
-3. Reasoning engine classifies the item
-4. A small staged change set is created
-5. User reviews lightly or accepts immediately
-6. On commit, canonical artifact updates and commit history appends
+### Relational Store
 
-### Re-Grounding
+Use Postgres for:
 
-1. User initiates a re-grounding flow
-2. System loads current canonical artifacts and selected history
-3. Reasoning engine identifies likely live versus stale state
-4. System asks only high-signal clarifying questions if needed
-5. Reasoning engine proposes refreshed artifacts and summary
-6. User reviews changes
-7. User commits or discards
+- users
+- projects
+- artifacts
+- artifact version metadata
+- ritual runs
+- staged change sets
+- staged artifact changes
+- commits
+- commit-artifact joins
+- lenspacks
 
-### Planning
+### Object Storage
 
-1. User asks for a plan
-2. System loads current artifacts plus relevant recent history
-3. Applicable lenspacks are selected
-4. Reasoning engine synthesizes a realistic plan
-5. Proposed changes to `today`, project next steps, and supporting artifacts are staged
-6. User reviews and commits
+Use S3-compatible object storage for:
 
-### Work Shutdown
+- immutable Markdown artifact versions
+- optional rendered exports later
 
-1. User starts shutdown ritual
-2. System loads current `today`, relevant project state, and recent context
-3. Reasoning engine captures outcomes, open loops, and resumption notes
-4. Staged updates are created
-5. User reviews and commits
+The system should use immutable object keys per artifact version, not mutable file paths plus
+bucket versioning as the core abstraction.
 
-## Lenspack Architecture
+That gives:
 
-Lenspacks should be structured, not freeform prompt snippets.
+- explicit version pointers
+- simpler rollback
+- clearer diffs
+- less vendor-specific behavior
 
-Each lenspack should define:
+## 5. Retrieval and Indexing
 
-- activation criteria
-- questions to ask
-- assumptions to inspect
-- biases to check
-- failure modes
-- output structure
+This layer is derived, not canonical.
 
-Lenspacks should be composable with rituals.
+Use it for:
 
-Examples:
+- artifact text search
+- journal retrieval
+- commit summary retrieval
+- weekly review context assembly
 
-- planning lenspack
-- bias-check lenspack
-- energy-aware planning lenspack
-- founder decision lenspack
+V1 can begin with:
 
-V1 should support only a small number of first-party lenspacks.
+- Postgres full-text search
+- lightweight derived summary tables
 
-## Deployment Options
+Embeddings can come later if retrieval quality demands them.
 
-There are two viable product shapes.
+## Data Flow
 
-### Option A: Hosted Application
+### Capture or Ritual Start
 
-*Worldly* is a standard hosted product with per-user isolated state and provider connections.
+1. Frontend creates a ritual request.
+2. CRUD backend creates `ritual_run` and returns a run id.
+3. Agent runtime loads the required context through tools.
+4. Agent runtime streams user-facing progress.
+5. Agent runtime stages proposed changes through CRUD-owned staging interfaces.
+6. Frontend receives `review_ready`.
+7. User accepts or keeps talking.
 
-Advantages:
+### Accept
 
-- better onboarding
-- simpler UX
-- easier to ship and iterate
+1. Frontend calls accept on the staged change set.
+2. CRUD backend writes new artifact versions to object storage.
+3. CRUD backend updates current version pointers.
+4. CRUD backend writes a semantic commit.
+5. Frontend refreshes current state.
 
-Tradeoffs:
+### Keep Talking
 
-- more infra responsibility
-- more security responsibility
-- provider integrations must be handled centrally
+1. The ritual thread remains open.
+2. The agent runtime refines the staged proposal.
+3. The frontend updates the same pending review state.
 
-### Option B: User-Scoped Runtime
+## Frontend Surfaces and Backend Queries
 
-Each user runs or owns their own runtime, potentially with something like OpenClaw as a surface and provider connector layer.
+### Home
 
-Advantages:
+Needs:
 
-- stronger user control
-- easier fit for user-owned Codex OAuth
-- lower inference responsibility if users bring their own provider auth
+- current user/session
+- pending run or staged proposal if any
+- lightweight current-state summary
 
-Tradeoffs:
+### Ritual Thread
 
-- higher setup friction
-- more complicated support surface
-- weaker mainstream UX
+Needs:
 
-## Recommended V1 Deployment
+- run stream
+- current staged proposal
+- touched artifacts
+- right-rail context such as `Today`
 
-Build *Worldly* as a hosted application with:
+### View Edits
 
-- web-first interface
-- mobile-friendly web experience
-- Postgres for metadata
-- durable artifact storage
-- one account-level provider connection
-- staged review-before-commit
-- simple retrieval over current artifacts plus recent history
+Needs:
 
-Keep the provider adapter pluggable so the product can later support:
+- staged artifact changes
+- before/after artifact versions
+- deterministic diff rendering
 
-- user-provided provider auth
-- OpenClaw-backed runtime paths
-- managed inference
+### Projects / History / Journal
 
-## Operational Concerns
+Need:
 
-The system should be designed to handle:
+- document-first reads
+- list/detail queries
+- stable artifact rendering
 
-- failed ritual runs
-- incomplete staged changes
-- retry-safe commit operations
-- provider expiry or disconnect
-- artifact snapshot backups
-- index refresh after commit
+## Auth Model
 
-Because the product uses model-generated writes, auditability matters.
+Auth is account-level, not provider-level.
 
-The user should always be able to inspect:
+The user signs into *Worldly*.
+The agent runtime operates on behalf of that authenticated Worldly user.
 
-- current canonical state
-- recent staged changes
-- commit summaries
-- and historical accepted transitions
+Inference provider credentials should not replace Worldly identity.
 
-## Risks
+## Streaming Model
 
-### Semantic Drift
+The frontend should stream two things:
 
-The model may write plausible but wrong state.
+1. assistant text
+2. agent activity events
 
-Mitigation:
+Do not stream raw reasoning traces.
 
-- staged review-before-commit
-- human-readable summaries
-- raw diffs
-- linear history
-- snapshot backups
+Stream productized progress such as:
 
-### Over-Retrieval
+- reading inbox
+- checking projects
+- drafting plan
+- updating next steps
+- preparing review
 
-The system may pull too much history into simple workflows.
+## Failure Modes
 
-Mitigation:
+The architecture should be designed against:
 
-- workflow-specific retrieval policies
-- current-state-first reasoning
+- agent runs hanging or timing out
+- duplicate staged proposals
+- partially written artifact versions
+- stale reads during acceptance
+- frontend disconnects during streaming
+- runtime/backend contract drift
 
-### Provider Coupling
+## Operational Shape
 
-Inference-provider assumptions may leak into core product design.
+The expected operational shape is:
 
-Mitigation:
+- lightweight frontend
+- boring CRUD layer
+- separately scalable agent runtime
+- managed Postgres
+- object storage
 
-- strict separation between *Worldly* auth and provider auth
-- provider adapter abstraction
+This is intentionally not a microservice swarm.
 
-### Product Complexity
+The main scaling boundary is between:
 
-The system could become too abstract before the wedge is proven.
+- short CRUD requests
+- long-running streamed agent rituals
 
-Mitigation:
+## What We Are Not Doing
 
-- focus V1 on re-grounding, planning, and shutdown rituals
+V1 does not need:
 
-## Summary
+- local shell execution
+- filesystem-backed agent workspaces
+- plugin marketplaces
+- autonomous background planning
+- multi-agent orchestration
+- complex event buses
+- Kubernetes
 
-The right system design for *Worldly* is a layered architecture with transparent artifacts, staged AI-authored state transitions, linear semantic history, and account-level provider connectivity. The product should reason mostly from current state, use history selectively for reflection, and preserve a simple user experience even while maintaining a rich internal world model.
+## Evolution Path
+
+### V1
+
+- web frontend
+- CRUD backend
+- separate agent runtime
+- Postgres
+- S3
+- full-text retrieval
+
+### V2
+
+- richer retrieval
+- background jobs
+- notifications / scheduled rituals
+- stronger evaluation and observability
+
+### V3
+
+- additional surfaces
+- enterprise controls if needed
+- deeper agent runtime isolation if usage justifies it

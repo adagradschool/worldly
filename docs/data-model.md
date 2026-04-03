@@ -4,152 +4,109 @@
 
 The data model for *Worldly* should support four things at once:
 
-- transparent personal state,
-- low-friction AI interaction,
-- staged review before commit,
-- and longitudinal reflection over time.
+- canonical Markdown artifacts,
+- staged semantic review,
+- accepted semantic commits,
+- and agent-assisted rituals over small but durable personal state.
 
-That means the model cannot just be a pile of notes, and it cannot just be a set of normalized tables. It needs both:
+This means the model cannot be only documents and cannot be only normalized rows.
 
-- human-readable canonical artifacts,
-- and structured operational records around them.
+It needs:
+
+- immutable artifact versions,
+- relational workflow state,
+- and a clear boundary between accepted state and proposed state.
 
 ## Design Principles
 
-### 1. Canonical User State Must Stay Inspectable
+### 1. Markdown Is Canonical
 
-The user's accepted state should always be exportable and readable without proprietary tooling.
+User-visible artifacts should be canonical as Markdown.
 
-The primary canonical artifacts should therefore remain document-like:
+The product may render them beautifully, but the source of truth should remain document-like and
+inspectable.
 
-- `inbox`
-- `today`
-- `done`
-- `preferences`
-- `journal`
-- `projects.context`
-- `projects.next_steps`
+### 2. Artifact History and Semantic History Are Different
 
-### 2. Structured Metadata Lives Beside Artifacts, Not Inside Them
+Raw artifact versions answer:
 
-The application still needs structured records for:
+- what changed in the document
 
-- accounts,
-- provider connections,
-- ritual runs,
-- staged change sets,
-- commits,
-- lenspacks,
-- and retrieval indexes.
+Semantic commits answer:
 
-These should live in the operational store, not be encoded ad hoc inside user-facing documents.
+- why it changed
+- what ritual caused it
+- what the user accepted
 
-### 3. State Transitions Are First-Class
+The model must store both.
 
-The product is not just storing notes. It is maintaining a personal system through typed state transitions.
+### 3. Staging Is First-Class
 
-So the model must represent:
+The agent does not write directly into accepted state.
 
-- current state,
-- proposed state,
-- accepted state,
-- and the semantic history that connects them.
+Every meaningful change should flow through:
 
-### 4. Raw Evidence and Synthesized State Must Be Distinguishable
+1. proposed state
+2. review
+3. accepted state
 
-The system should not quietly collapse observations into conclusions.
+### 4. The Agent Is Not the System of Record
 
-At minimum, the model should distinguish:
+The runtime may read and stage changes, but durable ownership of state lives in the CRUD layer,
+database, and artifact store.
 
-- raw user input,
-- extracted structured facts,
-- synthesized artifact content,
-- and accepted commits.
+### 5. Raw Input, Current State, and Reflection Must Stay Distinct
 
-### 5. Canonical User Artifacts Should Be Markdown-First
+The model should distinguish:
 
-User-facing artifacts should be canonical as Markdown or Markdown-compatible documents.
-
-Structured JSON should be:
-
-- operational
-- derived
-- UI-oriented
-- or used as a secondary representation alongside canonical text
-
-This keeps the system:
-
-- human-readable
-- easy to export
-- git-friendly
-- and aligned with Markdown-first runtimes such as OpenClaw
+- raw user capture
+- current accepted documents
+- staged proposals
+- accepted commits
 
 ## Storage Split
 
-Use three logical storage layers.
+Use three logical stores.
 
-## 1. Canonical Artifact Store
+## 1. Relational Store
 
-Stores the current accepted user-facing artifacts.
-
-Requirements:
-
-- human-inspectable
-- diffable
-- easy to snapshot
-- easy to export
-
-Good options:
-
-- object storage with versioned blobs
-- filesystem-backed user workspace
-- document columns with exported snapshots
-
-For V1, the exact storage engine matters less than preserving simple export and versioning.
-
-## 2. Operational Metadata Store
-
-Stores structured application records.
-
-This should be the main relational store.
-
-Suggested engine:
-
-- Postgres
-
-Good fit for:
+Use Postgres for:
 
 - users
-- sessions
-- provider connections
+- projects
 - artifact metadata
 - ritual runs
-- staged change sets
+- staged changes
 - commits
 - lenspacks
-- commit-artifact joins
+- retrieval metadata
 
-## 3. Retrieval and Search Index
+## 2. Object Store
 
-Stores derived search projections for the reasoning engine.
+Use S3-compatible object storage for:
 
-Good fit for:
+- immutable Markdown artifact blobs
 
-- artifact chunks
-- journal excerpts
-- commit summaries
-- lenspack sections
-- embeddings or sparse indexes
+Important:
 
-This layer is derived, not canonical.
+- use immutable object keys per artifact version
+- do not make bucket versioning the core application abstraction
 
-## Core Object Model
+## 3. Retrieval Store
 
-The system should treat these as first-class objects.
+Use derived indexes for:
+
+- artifact search
+- journal retrieval
+- commit summary retrieval
+
+V1 can begin with Postgres full-text search plus derived projections.
+
+## Core Objects
 
 ## User
 
-Represents the *Worldly* account and ownership boundary.
+Represents the Worldly account and ownership boundary.
 
 Fields:
 
@@ -157,47 +114,24 @@ Fields:
 - `email`
 - `display_name`
 - `timezone`
-- `created_at`
-- `updated_at`
-- `default_provider_connection_id`
 - `settings_json`
-
-Notes:
-
-- `settings_json` can hold UI and behavior preferences early on.
-- `default_provider_connection_id` is nullable until a model is connected.
-
-## ProviderConnection
-
-Represents the account-level model provider.
-
-Fields:
-
-- `id`
-- `user_id`
-- `provider_type`
-- `auth_method`
-- `status`
-- `external_account_label`
-- `secret_ref`
-- `metadata_json`
 - `created_at`
 - `updated_at`
 
 Notes:
 
-- `provider_type` might be `openai`, `anthropic`, `openrouter`, or `openclaw`.
-- `auth_method` might be `oauth` or `api_key`.
-- `secret_ref` should point to secure secret storage, not store raw tokens in the row.
+- identity is product-level, not provider-level
+- `settings_json` can hold rendering and ritual preferences
 
 ## Artifact
 
-Represents one canonical artifact namespace for a user.
+Represents a logical document for a user.
 
 Fields:
 
 - `id`
 - `user_id`
+- `project_id` nullable
 - `artifact_type`
 - `slug`
 - `title`
@@ -208,47 +142,46 @@ Fields:
 
 Examples:
 
-- `artifact_type = inbox`
-- `artifact_type = today`
-- `artifact_type = preferences`
-- `artifact_type = journal_entry`
-- `artifact_type = done_entry`
-- `artifact_type = project_context`
-- `artifact_type = project_next_steps`
+- `inbox`
+- `today`
+- `preferences`
+- `journal_entry`
+- `done_entry`
+- `project_context`
+- `project_next_steps`
 
 Notes:
 
-- Global artifacts such as `today`, `inbox`, and `preferences` should have one active row per user.
-- Repeated artifacts such as `journal_entry` or `done_entry` may have many rows.
-- `slug` gives a stable logical key such as `today`, `preferences`, or `projects/alpha/context`.
-- `journal_entry` and `done_entry` should remain distinct artifact types because they serve different semantic roles.
+- singleton artifacts such as `today`, `inbox`, and `preferences` usually have one active row
+  per user
+- repeated artifacts such as `journal_entry` and `done_entry` may have many rows
 
 ## ArtifactVersion
 
-Represents immutable content for an artifact at a point in time.
+Represents one immutable version of an artifact.
 
 Fields:
 
 - `id`
 - `artifact_id`
 - `user_id`
+- `object_key`
+- `content_sha256`
 - `content_format`
 - `content_text`
-- `content_json`
-- `source_commit_id`
+- `content_json` nullable
+- `source_commit_id` nullable
 - `created_at`
 
 Notes:
 
-- Every accepted change should write new immutable versions.
-- `content_text` is useful for markdown export and diff.
-- `content_text` is the canonical representation for user-facing artifacts.
-- `content_json` is useful when the UI needs structured rendering or machine-friendly derived state.
-- When both exist, `content_json` should be treated as derived from or paired with canonical text rather than replacing it.
+- `object_key` points to the immutable blob in object storage
+- `content_text` remains useful for indexing and diff computation
+- `content_json` is optional and derived, never the sole canonical form
 
 ## Project
 
-Represents a durable user project.
+Represents a durable project.
 
 Fields:
 
@@ -263,37 +196,11 @@ Fields:
 
 Notes:
 
-- A project usually owns two main artifacts:
-- `project_context`
-- `project_next_steps`
-
-## RitualRun
-
-Represents one execution of a ritual before commit.
-
-Fields:
-
-- `id`
-- `user_id`
-- `ritual_type`
-- `route`
-- `surface`
-- `user_intent`
-- `status`
-- `started_at`
-- `completed_at`
-- `provider_connection_id`
-- `input_capture_id`
-- `summary_text`
-
-Notes:
-
-- `status` might be `running`, `staged`, `committed`, `discarded`, or `failed`.
-- `surface` might be `web`, `mobile_web`, `terminal`, or `chat`.
+- projects usually own `context` and `next_steps` artifacts
 
 ## InputCapture
 
-Represents the raw user input that kicked off a ritual or quick action.
+Represents raw user input that kicked off a ritual or quick capture.
 
 Fields:
 
@@ -304,14 +211,66 @@ Fields:
 - `surface`
 - `created_at`
 
+## RitualRun
+
+Represents one bounded ritual execution.
+
+Fields:
+
+- `id`
+- `user_id`
+- `ritual_type`
+- `surface`
+- `entry_mode`
+- `user_intent`
+- `status`
+- `input_capture_id`
+- `started_at`
+- `completed_at`
+- `summary_text`
+
+Suggested statuses:
+
+- `running`
+- `awaiting_review`
+- `accepted`
+- `reset`
+- `failed`
+
 Notes:
 
-- This is useful for provenance and debugging.
-- It separates raw evidence from later interpretation.
+- this is the stable workflow object the frontend can resume or inspect
+
+## AgentRunEvent
+
+Represents streamed runtime events for a ritual.
+
+Fields:
+
+- `id`
+- `ritual_run_id`
+- `sequence_num`
+- `event_type`
+- `payload_json`
+- `created_at`
+
+Examples:
+
+- `status`
+- `message_delta`
+- `tool_started`
+- `tool_finished`
+- `proposal_updated`
+- `review_ready`
+
+Notes:
+
+- this is operational and append-only
+- retention can be shorter than canonical state retention
 
 ## StagedChangeSet
 
-Represents proposed changes produced by a ritual.
+Represents the current proposed state for a ritual.
 
 Fields:
 
@@ -320,18 +279,25 @@ Fields:
 - `ritual_run_id`
 - `status`
 - `summary_text`
-- `review_mode_default`
+- `review_json`
 - `created_at`
 - `updated_at`
 
+Suggested statuses:
+
+- `open`
+- `accepted`
+- `reset`
+- `expired`
+
 Notes:
 
-- `status` might be `open`, `committed`, `discarded`, or `expired`.
-- This object is the review boundary.
+- `review_json` should hold semantic review content for the UI
+- this is the review boundary
 
 ## StagedArtifactChange
 
-Represents one proposed change within a staged set.
+Represents one proposed artifact mutation inside a staged set.
 
 Fields:
 
@@ -340,27 +306,28 @@ Fields:
 - `artifact_id`
 - `change_type`
 - `before_version_id`
-- `after_content_text`
-- `after_content_json`
+- `proposed_version_id`
 - `diff_text`
 - `summary_text`
+- `review_json`
+- `created_at`
 
-Change types:
+Suggested change types:
 
-- `append`
+- `create`
 - `replace`
+- `append`
 - `rewrite`
 - `archive`
-- `create`
 
 Notes:
 
-- This is where the model proposes state transitions at the artifact level.
-- Keeping per-artifact rows makes review and selective future tooling possible.
+- `proposed_version_id` points to an immutable artifact version already written to object storage
+- this makes review and acceptance pointer-based rather than patch-based
 
 ## Commit
 
-Represents one accepted semantic state transition in the linear history.
+Represents one accepted semantic transition.
 
 Fields:
 
@@ -372,17 +339,16 @@ Fields:
 - `commit_type`
 - `summary_text`
 - `user_intent`
-- `surface`
 - `created_at`
 
 Notes:
 
-- There is no branching model.
-- `parent_commit_id` points to the immediately previous accepted commit for that user.
+- history is linear
+- there is no exposed branching model
 
 ## CommitArtifact
 
-Join table between commits and affected artifacts.
+Join between commits and the artifact versions they accepted.
 
 Fields:
 
@@ -392,49 +358,26 @@ Fields:
 - `artifact_version_id`
 - `change_type`
 
-This supports:
-
-- commit history by artifact
-- artifact history by commit
-- pattern analysis over what kinds of things keep changing
-
 ## Lenspack
 
-Represents a reusable reasoning pack.
+Represents a reusable reasoning module.
 
 Fields:
 
 - `id`
-- `owner_user_id`
+- `owner_user_id` nullable
 - `visibility`
 - `slug`
 - `name`
-- `source_label`
 - `description`
 - `version`
 - `content_json`
 - `created_at`
 - `updated_at`
 
-Visibility:
-
-- `private`
-- `shared_link`
-- `public`
-
-Notes:
-
-- `content_json` should hold structured fields like:
-- `when_to_apply`
-- `questions`
-- `failure_modes`
-- `biases_checked`
-- `decision_rules`
-- `output_template`
-
 ## RitualLenspack
 
-Join table between ritual runs and applied lenspacks.
+Join between ritual runs and applied lenspacks.
 
 Fields:
 
@@ -443,23 +386,17 @@ Fields:
 - `lenspack_id`
 - `applied_reason`
 
-This lets the system later answer:
+## Suggested Relational Tables
 
-- which lenspacks are used most often
-- which ones correlate with useful outcomes
-- which ones are being overused
-
-## Suggested Relational Schema
-
-Use the following table set for V1:
+V1 should likely include:
 
 - `users`
-- `provider_connections`
 - `projects`
 - `artifacts`
 - `artifact_versions`
 - `input_captures`
 - `ritual_runs`
+- `agent_run_events`
 - `staged_change_sets`
 - `staged_artifact_changes`
 - `commits`
@@ -467,289 +404,44 @@ Use the following table set for V1:
 - `lenspacks`
 - `ritual_lenspacks`
 
-That is enough to support:
-
-- auth and ownership
-- canonical artifacts
-- staged review
-- commit history
-- project-scoped context
-- and reusable reasoning packs
-
 ## Artifact Strategy
-
-The artifact model should not be uniform blobs only.
-
-There are two categories.
 
 ## Singleton Artifacts
 
-These usually exist once per user:
+Usually one active document per user:
 
-- `inbox`
 - `today`
+- `inbox`
 - `preferences`
-
-Suggested shape:
-
-- one `artifacts` row
-- many `artifact_versions`
-
-Decision:
-
-- `today` is a singleton artifact, not a dated series
-- each accepted update creates a new immutable `artifact_versions` row
-- semantic time history for planning lives in `commits` and `ritual_runs`, not in separate dated `today` artifacts
 
 ## Collection Artifacts
 
-These are naturally append-only or repeated:
+Repeated documents:
 
 - `journal_entry`
 - `done_entry`
-- `project_context`
-- `project_next_steps`
+- project-scoped documents
 
-Suggested shape:
+## Acceptance Flow
 
-- one `artifacts` row per logical document
-- many versions as needed
+When a user accepts a staged proposal:
 
-For example:
+1. staged artifact changes already point at immutable proposed versions
+2. CRUD backend creates a semantic commit
+3. affected artifacts update `current_version_id`
+4. commit-artifact rows are written
+5. staged change set is marked accepted
 
-- `projects/alpha/context`
-- `projects/alpha/next_steps`
-- `journal/2026-04-01-evening`
+This keeps acceptance simple and deterministic.
 
-## Journal Versus Done
+## Why This Model Fits Worldly
 
-`journal` and `done` should be modeled as separate artifact families.
+It preserves:
 
-`journal` is user-driven evidence:
+- Markdown-first state
+- agent-assisted mutation
+- semantic review
+- linear accepted history
+- cheap per-user state
 
-- reflective
-- subjective
-- often emotional or interpretive
-- valuable for understanding mood, energy, and self-observation
-
-`done` is a preserved system artifact:
-
-- outcome-oriented
-- narrower
-- append-only
-- valuable for understanding what actually happened
-
-They should not be collapsed into one shared event stream, because that would blur:
-
-- reflection versus outcome
-- subjective evidence versus preserved record
-- what the user felt versus what the system accepted as completed
-
-## Canonical Paths
-
-Every artifact should have a stable logical key.
-
-Examples:
-
-- `inbox`
-- `today`
-- `preferences`
-- `journal/2026-04-01-am`
-- `done/2026-04-01`
-- `projects/worldly/context`
-- `projects/worldly/next_steps`
-
-These keys matter because they let the system:
-
-- export documents predictably
-- map artifact history cleanly
-- and preserve user trust
-
-## Commit Model
-
-Commits should be semantic, not file-system-centric.
-
-A commit should answer:
-
-- what ritual happened
-- why the user ran it
-- what changed
-- what artifacts were touched
-- which lenspacks were applied
-
-Suggested commit types:
-
-- `quick_capture`
-- `planning`
-- `work_shutdown`
-- `post_work_shutdown`
-- `weekly_review`
-- `decision_review`
-- `re_grounding`
-- `manual_edit`
-
-The important thing is that the type describes the meaning of the transition, not just that a document changed.
-
-## Evidence Model
-
-The reasoning engine should not operate directly on final artifact text alone.
-
-It should have access to three layers of evidence:
-
-## 1. Raw Capture
-
-What the user actually typed or said.
-
-Examples:
-
-- a quick note
-- a planning request
-- a shutdown reflection
-
-Stored in:
-
-- `input_captures`
-
-## 2. Canonical State
-
-What the accepted personal system currently says.
-
-Examples:
-
-- `today`
-- `preferences`
-- `project context`
-
-Stored in:
-
-- `artifacts`
-- `artifact_versions`
-
-## 3. History
-
-What changed over time and why.
-
-Examples:
-
-- recent commits
-- plan versus outcome drift
-- repeated shutdown patterns
-
-Stored in:
-
-- `commits`
-- `commit_artifacts`
-- `ritual_runs`
-
-That separation helps prevent silent laundering of uncertainty.
-
-## Retrieval Projection Model
-
-The retrieval layer should not index whole documents only.
-
-It should index chunks derived from:
-
-- current artifact versions
-- recent journal entries
-- recent done entries
-- project context
-- commit summaries
-- lenspack sections
-
-Suggested fields in the retrieval projection:
-
-- `id`
-- `user_id`
-- `source_type`
-- `source_id`
-- `artifact_type`
-- `text_chunk`
-- `created_at`
-- `embedding_vector`
-- `metadata_json`
-
-This layer should be rebuildable from canonical data.
-
-## Suggested JSON Shapes
-
-The document store and UI may benefit from consistent internal shapes even before the final storage format is locked.
-
-### Today
-
-```json
-{
-  "summary": "Two real work items today. One home task is a maybe.",
-  "items": [
-    { "text": "Finish review feature", "kind": "main" },
-    { "text": "Write tomorrow note", "kind": "later" },
-    { "text": "Call the bank", "kind": "optional" },
-    { "text": "No side-project work tonight", "kind": "not_today" }
-  ],
-  "why": [
-    "Matches recent energy patterns",
-    "Keeps main work moving"
-  ]
-}
-```
-
-### Journal Entry
-
-```json
-{
-  "timestamp": "2026-04-01T20:15:00-04:00",
-  "mood": "tired",
-  "energy": "low",
-  "observations": [
-    "Meetings drained focus",
-    "Still tempted to add more work tonight"
-  ],
-  "free_text": "Good progress today, but I am overestimating evening capacity again."
-}
-```
-
-### Lenspack
-
-```json
-{
-  "name": "Founder sanity check",
-  "when_to_apply": [
-    "planning",
-    "decision_review"
-  ],
-  "questions": [
-    "What would this look like if it were easy?",
-    "What am I pretending not to know?"
-  ],
-  "failure_modes": [
-    "Overplanning after a visible win",
-    "Confusing motion with progress"
-  ]
-}
-```
-
-## V1 Recommendation
-
-For V1, keep the model conservative.
-
-Build:
-
-- Postgres for operational records
-- Markdown-first artifact storage for canonical state
-- immutable artifact versions
-- staged artifact changes
-- linear commits
-- raw input captures
-- simple retrieval projections
-
-Do not build yet:
-
-- per-field operational transforms
-- branches or alternate timelines
-- elaborate ACL systems
-- team-shared state
-- complex workflow builders
-
-## Open Questions
-
-1. Do we want user-authored manual edits to create the same typed commits as ritual-driven edits?
-2. Should project-specific notes live only as artifacts, or also have extracted structured entities for commitments and decisions?
+without making the runtime or UI the owner of truth.

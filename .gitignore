@@ -1,16 +1,16 @@
 node_modules/
 dist/
+build/
 test-results/
 playwright-report/
 .playwright-mcp/
-
-server/data/
-openclaw/workspace/.git/
-openclaw/workspace/.openclaw/
+.vite/
 
 .DS_Store
 *.log
-*.png
-*.yml
 
 .coast/
+.openclaw-state/
+.vercel/
+.env.local
+.env*.local

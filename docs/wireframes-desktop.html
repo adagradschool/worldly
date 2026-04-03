@@ -1,0 +1,1113 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Worldly Desktop Wireframes</title>
+    <style>
+      :root {
+        --ink: #1d1713;
+        --muted: #6d625a;
+        --line: rgba(48, 34, 25, 0.12);
+        --line-soft: rgba(48, 34, 25, 0.08);
+        --card: rgba(255, 252, 248, 0.86);
+        --card-strong: rgba(255, 252, 248, 0.94);
+        --accent: #cb7555;
+        --accent-soft: rgba(203, 117, 85, 0.12);
+        --shadow: 0 24px 60px rgba(53, 38, 29, 0.1);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        color: var(--ink);
+        background:
+          radial-gradient(circle at top left, rgba(203, 117, 85, 0.16), transparent 22%),
+          radial-gradient(circle at top right, rgba(213, 183, 126, 0.18), transparent 24%),
+          linear-gradient(180deg, #f8f2ea 0%, #f0e5d8 100%);
+        font-family: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Georgia, serif;
+      }
+
+      .page {
+        max-width: 1520px;
+        margin: 0 auto;
+        padding: 30px 24px 90px;
+      }
+
+      .intro {
+        display: grid;
+        gap: 14px;
+        margin-bottom: 30px;
+      }
+
+      .eyebrow,
+      .note,
+      .caption,
+      .meta,
+      .support,
+      .label,
+      .nav-item,
+      .rail-item {
+        font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      }
+
+      .eyebrow {
+        color: var(--muted);
+        font-size: 11px;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+      }
+
+      h1 {
+        margin: 0;
+        font-size: clamp(32px, 4vw, 48px);
+        line-height: 1.02;
+        font-weight: 500;
+        letter-spacing: -0.04em;
+      }
+
+      .note {
+        margin: 0;
+        max-width: 76ch;
+        color: var(--muted);
+        font-size: 14px;
+        line-height: 1.65;
+      }
+
+      .frames {
+        display: grid;
+        gap: 34px;
+      }
+
+      .group {
+        margin-top: 28px;
+      }
+
+      .group-head {
+        margin-bottom: 16px;
+      }
+
+      .group-head h2 {
+        margin: 0;
+        font-size: 28px;
+        line-height: 1.02;
+        letter-spacing: -0.04em;
+        font-weight: 500;
+      }
+
+      .group-head p {
+        margin: 8px 0 0;
+        color: var(--muted);
+        font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        font-size: 13px;
+        line-height: 1.55;
+      }
+
+      .frame {
+        display: grid;
+        gap: 12px;
+      }
+
+      .caption {
+        color: var(--muted);
+        font-size: 12px;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
+      }
+
+      .app {
+        border: 1px solid rgba(48, 34, 25, 0.08);
+        border-radius: 32px;
+        background: linear-gradient(180deg, rgba(255, 255, 255, 0.7), rgba(250, 245, 238, 0.96));
+        box-shadow: var(--shadow);
+        overflow: hidden;
+      }
+
+      .toolbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        padding: 14px 18px;
+        border-bottom: 1px solid var(--line-soft);
+      }
+
+      .traffic {
+        display: flex;
+        gap: 7px;
+      }
+
+      .traffic span {
+        width: 10px;
+        height: 10px;
+        border-radius: 999px;
+        background: rgba(48, 34, 25, 0.12);
+      }
+
+      .toolbar-title {
+        color: var(--muted);
+        font-size: 13px;
+      }
+
+      .toolbar-nav {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .toolbar-link {
+        border-radius: 14px;
+        padding: 8px 12px;
+        color: var(--muted);
+        font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        font-size: 13px;
+      }
+
+      .toolbar-link.is-active {
+        background: var(--accent-soft);
+        color: var(--ink);
+        font-weight: 600;
+      }
+
+      .shell {
+        display: grid;
+        grid-template-columns: 220px minmax(0, 1fr) 320px;
+        min-height: 760px;
+      }
+
+      .rail {
+        padding: 20px 16px;
+        border-right: 1px solid var(--line-soft);
+        display: grid;
+        align-content: start;
+        gap: 16px;
+      }
+
+      .right-rail {
+        padding: 20px 16px;
+        border-left: 1px solid var(--line-soft);
+        display: grid;
+        align-content: start;
+        gap: 16px;
+      }
+
+      .brand {
+        font-size: 28px;
+        line-height: 1;
+        letter-spacing: -0.04em;
+      }
+
+      .rail-group {
+        display: grid;
+        gap: 8px;
+      }
+
+      .rail-item {
+        border-radius: 16px;
+        padding: 11px 12px;
+        color: var(--muted);
+        font-size: 14px;
+      }
+
+      .rail-item.is-active {
+        background: var(--accent-soft);
+        color: var(--ink);
+        font-weight: 600;
+      }
+
+      .workspace {
+        padding: 24px;
+        display: grid;
+        gap: 18px;
+      }
+
+      .top-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 16px;
+      }
+
+      .title {
+        font-size: 40px;
+        line-height: 1.02;
+        letter-spacing: -0.05em;
+      }
+
+      .text-link {
+        color: var(--muted);
+        font-size: 13px;
+      }
+
+      .meta {
+        color: var(--muted);
+        font-size: 13px;
+      }
+
+      .button {
+        border: 0;
+        border-radius: 18px;
+        padding: 14px 18px;
+        background: linear-gradient(180deg, #d38161, #c86e4e);
+        color: white;
+        font: inherit;
+        font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        font-size: 15px;
+        font-weight: 600;
+        box-shadow: 0 10px 24px rgba(200, 109, 78, 0.16);
+      }
+
+      .button-secondary {
+        background: rgba(255, 252, 248, 0.75);
+        color: var(--ink);
+        border: 1px solid var(--line);
+        box-shadow: none;
+      }
+
+      .centered {
+        min-height: 620px;
+        display: grid;
+        place-items: center;
+        padding: 24px;
+      }
+
+      .home-shell {
+        display: grid;
+        grid-template-columns: 220px minmax(0, 1fr) 320px;
+        min-height: 760px;
+      }
+
+      .home-rail {
+        padding: 20px 16px;
+        border-right: 1px solid var(--line-soft);
+        display: grid;
+        grid-template-rows: auto auto 1fr;
+        gap: 18px;
+      }
+
+      .today-card {
+        border: 1px solid var(--line);
+        background: var(--card);
+        border-radius: 24px;
+        padding: 16px;
+        display: grid;
+        gap: 12px;
+        align-content: start;
+      }
+
+      .today-card .task-list {
+        font-size: 14px;
+        gap: 6px;
+      }
+
+      .home-stage {
+        position: relative;
+        min-height: 760px;
+        padding: 28px 34px;
+      }
+
+      .ritual-invite {
+        position: absolute;
+        left: 50%;
+        top: 28%;
+        transform: translateX(-50%);
+        display: grid;
+        gap: 8px;
+        color: var(--ink);
+        font-size: 42px;
+        line-height: 0.98;
+        letter-spacing: -0.05em;
+        text-align: center;
+      }
+
+      .ritual-subtitle {
+        color: var(--muted);
+        font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        font-size: 13px;
+        letter-spacing: 0;
+      }
+
+      .home-dock {
+        position: absolute;
+        left: 50%;
+        bottom: 34px;
+        transform: translateX(-50%);
+        width: min(620px, calc(100% - 84px));
+        border: 1px solid var(--line);
+        background: var(--card-strong);
+        border-radius: 38px;
+        padding: 18px;
+        display: grid;
+        gap: 14px;
+        box-shadow: 0 16px 40px rgba(53, 38, 29, 0.08);
+      }
+
+      .composer-card {
+        width: min(100%, 760px);
+        border: 1px solid var(--line);
+        background: var(--card-strong);
+        border-radius: 38px;
+        padding: 28px;
+        display: grid;
+        gap: 18px;
+      }
+
+      .placeholder {
+        min-height: 136px;
+        border: 1px solid var(--line);
+        border-radius: 30px;
+        background: rgba(255, 251, 246, 0.82);
+        padding: 22px 24px;
+        color: #93867d;
+        font-size: 38px;
+        line-height: 1;
+        letter-spacing: -0.06em;
+        display: grid;
+        align-content: start;
+        max-width: 100%;
+      }
+
+      .home-actions {
+        display: flex;
+        justify-content: flex-end;
+        align-items: center;
+      }
+
+      .thread-layout {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 360px;
+        gap: 18px;
+        min-height: 660px;
+      }
+
+      .column {
+        display: grid;
+        gap: 14px;
+        align-content: start;
+      }
+
+      .thread-main {
+        min-height: 660px;
+        display: grid;
+        grid-template-rows: auto 1fr auto;
+        gap: 16px;
+      }
+
+      .thread-flow {
+        display: grid;
+        gap: 14px;
+        align-content: start;
+      }
+
+      .thread-composer {
+        align-self: end;
+        display: grid;
+        gap: 12px;
+        padding-top: 10px;
+        border-top: 1px solid var(--line-soft);
+      }
+
+      .card,
+      .side-card,
+      .list-panel,
+      .diff-panel {
+        border: 1px solid var(--line);
+        background: var(--card);
+        border-radius: 24px;
+      }
+
+      .card,
+      .side-card,
+      .diff-panel {
+        padding: 16px;
+      }
+
+      .support {
+        color: var(--muted);
+        font-size: 14px;
+        line-height: 1.55;
+      }
+
+      .label {
+        color: var(--muted);
+        font-size: 11px;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+      }
+
+      .plan {
+        display: grid;
+        gap: 14px;
+      }
+
+      .section {
+        display: grid;
+        gap: 6px;
+      }
+
+      .section-list,
+      .task-list {
+        margin: 0;
+        display: grid;
+        gap: 5px;
+        font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        font-size: 15px;
+        line-height: 1.5;
+      }
+
+      .input-bar {
+        border: 1px solid var(--line);
+        background: var(--card-strong);
+        border-radius: 22px;
+        padding: 14px 16px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+      }
+
+      .send {
+        color: var(--accent);
+        font-weight: 700;
+      }
+
+      .list-detail {
+        display: grid;
+        grid-template-columns: 340px minmax(0, 1fr);
+        gap: 18px;
+        min-height: 660px;
+      }
+
+      .list-panel {
+        padding: 10px 0;
+      }
+
+      .list-item {
+        padding: 14px 18px;
+        display: grid;
+        gap: 4px;
+      }
+
+      .list-item + .list-item {
+        border-top: 1px solid var(--line-soft);
+      }
+
+      .list-item.is-active {
+        background: rgba(255, 251, 246, 0.78);
+      }
+
+      .list-item strong {
+        font-size: 17px;
+        font-weight: 500;
+      }
+
+      .detail-panel {
+        display: grid;
+        gap: 14px;
+        align-content: start;
+      }
+
+      .detail-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 300px;
+        gap: 18px;
+      }
+
+      .diff-layout {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 18px;
+      }
+
+      .diff-stack {
+        display: grid;
+        gap: 14px;
+      }
+
+      .diff-file {
+        border: 1px solid var(--line);
+        background: rgba(255, 252, 248, 0.78);
+        border-radius: 14px;
+        overflow: hidden;
+      }
+
+      .diff-header {
+        padding: 10px 14px;
+        border-bottom: 1px solid var(--line-soft);
+        background: rgba(48, 34, 25, 0.04);
+        font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        font-size: 12px;
+        color: var(--muted);
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+
+      .diff {
+        margin: 0;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono",
+          "Courier New", monospace;
+        font-size: 12px;
+        line-height: 1.6;
+        white-space: pre;
+        overflow: auto;
+      }
+
+      .add {
+        color: #2f6f48;
+      }
+
+      .remove {
+        color: #934d44;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="page">
+      <header class="intro">
+        <div class="eyebrow">Worldly / Desktop Wireframes</div>
+        <h1>Desktop should feel like one calm app shell, not a grid of enlarged phone screens.</h1>
+        <p class="note">
+          Same interaction patterns as mobile, but restructured for desktop: centered home,
+          ritual workspace with a right rail, and a shared list-detail pattern for secondary
+          surfaces.
+        </p>
+      </header>
+
+      <section class="group">
+        <div class="group-head">
+          <h2>Primary Flow</h2>
+          <p>Desktop centers the home composer and gives ritual threads a persistent context rail.</p>
+        </div>
+        <div class="frames">
+        <article class="frame">
+          <div class="caption">Home</div>
+          <div class="app">
+            <div class="toolbar">
+              <div class="traffic"><span></span><span></span><span></span></div>
+              <div class="toolbar-title">Home</div>
+            </div>
+            <div class="home-shell">
+              <aside class="home-rail">
+                <div class="brand">Worldly</div>
+                <div class="rail-group">
+                  <div class="rail-item is-active">⌂ Home</div>
+                  <div class="rail-item">▣ Projects</div>
+                  <div class="rail-item">⊙ Inbox</div>
+                  <div class="rail-item">↺ History</div>
+                  <div class="rail-item">✦ Journal</div>
+                  <div class="rail-item">⋯ Preferences</div>
+                </div>
+              </aside>
+
+              <section class="home-stage">
+                <div class="ritual-invite">
+                  <div>Start your day ▾</div>
+                  <div class="ritual-subtitle">Review what matters, then make a plan.</div>
+                </div>
+                <div class="home-dock">
+                  <div class="placeholder">Empty your mind here…</div>
+                  <div class="home-actions">
+                    <button class="button">Capture</button>
+                  </div>
+                </div>
+              </section>
+
+              <aside class="right-rail">
+                <div class="today-card">
+                  <div class="label">Today</div>
+                  <div class="task-list">
+                    <div>□ Pair with Vlad and merge PRs</div>
+                    <div>□ Structured trace search backend</div>
+                    <div>□ Structured trace search frontend</div>
+                    <div>□ Call Daniela Castillo</div>
+                    <div>□ Worldly UX design</div>
+                  </div>
+                </div>
+              </aside>
+            </div>
+          </div>
+        </article>
+
+        <article class="frame">
+          <div class="caption">Ritual Thread</div>
+          <div class="app">
+            <div class="toolbar">
+              <div class="traffic"><span></span><span></span><span></span></div>
+              <div class="toolbar-title">Start day</div>
+            </div>
+            <div class="shell">
+              <aside class="rail">
+                <div class="brand">Worldly</div>
+                <div class="rail-group">
+                  <div class="rail-item is-active">⌂ Home</div>
+                  <div class="rail-item">▣ Projects</div>
+                  <div class="rail-item">⊙ Inbox</div>
+                  <div class="rail-item">↺ History</div>
+                  <div class="rail-item">✦ Journal</div>
+                  <div class="rail-item">⋯ Preferences</div>
+                </div>
+              </aside>
+
+              <section class="workspace">
+                <div class="thread-main">
+                  <div class="top-row">
+                    <div class="title">← Start day</div>
+                    <div class="text-link">View edits</div>
+                  </div>
+
+                  <div class="thread-flow">
+                    <div class="card">
+                      <div class="support">
+                        Good morning. I checked your inbox, projects, recent done, and
+                        preferences.
+                      </div>
+                    </div>
+
+                    <div class="card plan">
+                      <div class="label">Proposed today plan</div>
+                      <div class="section">
+                        <div class="label">Work</div>
+                        <div class="section-list">
+                          <div>• Pair with Vlad and merge PRs</div>
+                          <div>• Structured trace search backend</div>
+                          <div>• Structured trace search frontend</div>
+                        </div>
+                      </div>
+                      <div class="section">
+                        <div class="label">Post-work</div>
+                        <div class="section-list">
+                          <div>• Call Daniela Castillo</div>
+                          <div>• Worldly UX design</div>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div class="support">Also updated: PromptLayer next steps</div>
+                  </div>
+
+                  <div class="thread-composer">
+                    <button class="button">Accept</button>
+                    <div class="input-bar">
+                      <div class="meta">Adjust anything?</div>
+                      <div class="send">➤</div>
+                    </div>
+                  </div>
+                </div>
+              </section>
+
+              <aside class="right-rail">
+                <div class="today-card">
+                  <div class="label">Today</div>
+                  <div class="task-list">
+                    <div>□ Pair with Vlad and merge PRs</div>
+                    <div>□ Structured trace search backend</div>
+                    <div>□ Structured trace search frontend</div>
+                    <div>□ Call Daniela Castillo</div>
+                    <div>□ Worldly UX design</div>
+                  </div>
+                </div>
+
+                <div class="side-card">
+                  <div class="label">Updated state</div>
+                  <div class="support">today.md</div>
+                  <div class="support">projects/promptlayer/next-steps.md</div>
+                </div>
+
+                <div class="side-card">
+                  <div class="label">Why this plan</div>
+                  <div class="support">
+                    Kept work focused on PromptLayer and limited post-work to low-friction
+                    obligations plus one meaningful build block.
+                  </div>
+                </div>
+              </aside>
+            </div>
+          </div>
+        </article>
+
+        <article class="frame">
+          <div class="caption">View Edits</div>
+          <div class="app">
+            <div class="toolbar">
+              <div class="traffic"><span></span><span></span><span></span></div>
+              <div class="toolbar-title">View edits</div>
+            </div>
+            <div class="shell">
+              <aside class="rail">
+                <div class="brand">Worldly</div>
+                <div class="rail-group">
+                  <div class="rail-item is-active">⌂ Home</div>
+                  <div class="rail-item">▣ Projects</div>
+                  <div class="rail-item">⊙ Inbox</div>
+                  <div class="rail-item">↺ History</div>
+                  <div class="rail-item">✦ Journal</div>
+                  <div class="rail-item">⋯ Preferences</div>
+                </div>
+              </aside>
+
+              <section class="workspace">
+                <div class="top-row">
+                  <div class="title">← Start day</div>
+                </div>
+
+                <div class="diff-stack">
+                  <div class="diff-file">
+                    <div class="diff-header">today.md</div>
+                    <div class="diff-panel">
+                      <pre class="diff"><span class="add">+ ## Work</span>
+<span class="add">+ - [ ] Pair with Vlad and merge PRs</span>
+<span class="add">+ - [ ] Structured trace search backend</span>
+<span class="add">+ - [ ] Structured trace search frontend</span>
+<span class="add">+</span>
+<span class="add">+ ## Post-work</span>
+<span class="add">+ - [ ] Call Daniela Castillo</span>
+<span class="add">+ - [ ] Worldly UX design</span></pre>
+                    </div>
+                  </div>
+
+                  <div class="diff-file">
+                    <div class="diff-header">projects/promptlayer/next-steps.md</div>
+                    <div class="diff-panel">
+                      <pre class="diff"><span class="remove">- [ ] Field coverage pass</span>
+<span class="add">+ [x] Field coverage pass</span></pre>
+                    </div>
+                  </div>
+                </div>
+
+                <div>
+                  <button class="button button-secondary">Back to draft</button>
+                </div>
+              </section>
+
+              <aside class="right-rail">
+                <div class="today-card">
+                  <div class="label">Today</div>
+                  <div class="task-list">
+                    <div>□ Pair with Vlad and merge PRs</div>
+                    <div>□ Structured trace search backend</div>
+                    <div>□ Structured trace search frontend</div>
+                    <div>□ Call Daniela Castillo</div>
+                    <div>□ Worldly UX design</div>
+                  </div>
+                </div>
+
+                <div class="side-card">
+                  <div class="label">Updated state</div>
+                  <div class="support">today.md</div>
+                  <div class="support">projects/promptlayer/next-steps.md</div>
+                </div>
+              </aside>
+            </div>
+          </div>
+        </article>
+        </div>
+      </section>
+
+      <section class="group">
+        <div class="group-head">
+          <h2>Secondary Surfaces</h2>
+          <p>Projects, history, and journal are document-oriented reading surfaces around the main loop.</p>
+        </div>
+        <div class="frames">
+        <article class="frame">
+          <div class="caption">Projects</div>
+          <div class="app">
+            <div class="toolbar">
+              <div class="traffic"><span></span><span></span><span></span></div>
+              <div class="toolbar-title">Projects</div>
+            </div>
+            <div class="shell">
+              <aside class="rail">
+                <div class="brand">Worldly</div>
+                <div class="rail-group">
+                  <div class="rail-item">⌂ Home</div>
+                  <div class="rail-item is-active">▣ Projects</div>
+                  <div class="rail-item">⊙ Inbox</div>
+                  <div class="rail-item">↺ History</div>
+                  <div class="rail-item">✦ Journal</div>
+                  <div class="rail-item">⋯ Preferences</div>
+                </div>
+              </aside>
+
+              <section class="workspace">
+                <div class="detail-panel">
+                  <div class="top-row">
+                    <div class="title">Worldly</div>
+                    <div class="text-link">Ask</div>
+                  </div>
+
+                  <div class="card">
+                    <div class="label">Context</div>
+                    <div class="support">
+                      New project, started 2026-04-01. Quick build to ship by weekend.
+                    </div>
+                  </div>
+
+                  <div class="card">
+                    <div class="label">Next steps</div>
+                    <div class="task-list">
+                      <div>□ UX design</div>
+                      <div>□ Ship by end of weekend</div>
+                    </div>
+                  </div>
+
+                  <div class="side-card">
+                    <div class="label">Recent activity</div>
+                    <div class="support">Started during /start</div>
+                  </div>
+                </div>
+              </section>
+
+              <aside class="right-rail">
+                <div class="side-card">
+                  <div class="label">Projects</div>
+                </div>
+
+                <div class="list-panel">
+                  <div class="list-item is-active">
+                    <strong>Worldly</strong>
+                    <div class="meta">2 next steps · new</div>
+                  </div>
+                  <div class="list-item">
+                    <strong>PromptLayer</strong>
+                    <div class="meta">9 next steps · active</div>
+                  </div>
+                  <div class="list-item">
+                    <strong>Errands</strong>
+                    <div class="meta">6 next steps · open</div>
+                  </div>
+                  <div class="list-item">
+                    <strong>Algedonia</strong>
+                    <div class="meta">3 next steps · stale</div>
+                  </div>
+                </div>
+              </aside>
+            </div>
+          </div>
+        </article>
+
+        <article class="frame">
+          <div class="caption">Weekly Review</div>
+          <div class="app">
+            <div class="toolbar">
+              <div class="traffic"><span></span><span></span><span></span></div>
+              <div class="toolbar-title">Weekly review</div>
+            </div>
+            <div class="shell">
+              <aside class="rail">
+                <div class="brand">Worldly</div>
+                <div class="rail-group">
+                  <div class="rail-item">⌂ Home</div>
+                  <div class="rail-item">▣ Projects</div>
+                  <div class="rail-item">⊙ Inbox</div>
+                  <div class="rail-item">↺ History</div>
+                  <div class="rail-item">✦ Journal</div>
+                  <div class="rail-item is-active">⋯ Preferences</div>
+                </div>
+              </aside>
+
+              <section class="workspace">
+                <div class="thread-main">
+                  <div class="top-row">
+                    <div class="title">← Weekly review</div>
+                    <div class="text-link">View edits</div>
+                  </div>
+
+                  <div class="thread-flow">
+                    <div class="card">
+                      <div class="label">Weekly review</div>
+                      <div class="support">
+                        PromptLayer made strong progress. Errands got partially cleaned up.
+                        Worldly started this week.
+                      </div>
+                      <br />
+                      <div class="support">
+                        What seems true: you recover better when scope gets narrow and
+                        meditation returns.
+                      </div>
+                      <br />
+                      <div class="support">
+                        What slipped: Algedonia, Naarad, and Fintail got no attention.
+                      </div>
+                      <br />
+                      <div class="support">
+                        What I recommend: keep next week tight. Sensor, taxes, and one
+                        deliberate post-work focus is enough.
+                      </div>
+                    </div>
+
+                    <div class="card">
+                      <div class="label">Questions</div>
+                      <div class="support">What are next week's top two priorities?</div>
+                      <div class="support">Anything to add, pause, or re-scope?</div>
+                    </div>
+                  </div>
+
+                  <div class="thread-composer">
+                    <button class="button">Accept</button>
+                    <div class="input-bar">
+                      <div class="meta">Add anything or adjust?</div>
+                      <div class="send">➤</div>
+                    </div>
+                  </div>
+                </div>
+              </section>
+
+              <aside class="right-rail">
+                <div class="side-card">
+                  <div class="label">Updated state</div>
+                  <div class="support">preferences.md</div>
+                  <div class="support">projects/alethical/next-steps.md</div>
+                  <div class="support">projects/social/next-steps.md</div>
+                </div>
+
+                <div class="today-card">
+                  <div class="label">Today</div>
+                  <div class="task-list">
+                    <div>□ Pair with Vlad and merge PRs</div>
+                    <div>□ Structured trace search backend</div>
+                    <div>□ Structured trace search frontend</div>
+                    <div>□ Call Daniela Castillo</div>
+                    <div>□ Worldly UX design</div>
+                  </div>
+                </div>
+              </aside>
+            </div>
+          </div>
+        </article>
+
+        <article class="frame">
+          <div class="caption">History</div>
+          <div class="app">
+            <div class="toolbar">
+              <div class="traffic"><span></span><span></span><span></span></div>
+              <div class="toolbar-title">History</div>
+            </div>
+            <div class="shell">
+              <aside class="rail">
+                <div class="brand">Worldly</div>
+                <div class="rail-group">
+                  <div class="rail-item">⌂ Home</div>
+                  <div class="rail-item">▣ Projects</div>
+                  <div class="rail-item">⊙ Inbox</div>
+                  <div class="rail-item is-active">↺ History</div>
+                  <div class="rail-item">⋯ Preferences</div>
+                </div>
+              </aside>
+
+              <section class="workspace">
+                <div class="detail-panel">
+                  <div class="top-row">
+                    <div class="title">start · Apr 2</div>
+                    <div class="text-link">View edits</div>
+                  </div>
+
+                  <div class="card">
+                    <div class="label">Summary</div>
+                    <div class="support">
+                      Planned PromptLayer work, moved Daniela to post-work, and created the
+                      Worldly project.
+                    </div>
+                  </div>
+
+                  <div class="side-card">
+                    <div class="label">Touched</div>
+                    <div class="support">today.md</div>
+                    <div class="support">projects/worldly/context.md</div>
+                    <div class="support">projects/worldly/next-steps.md</div>
+                  </div>
+                </div>
+              </section>
+
+              <aside class="right-rail">
+                <div class="side-card">
+                  <div class="label">History</div>
+                </div>
+
+                <div class="list-panel">
+                  <div class="list-item is-active">
+                    <strong>start · Apr 2</strong>
+                    <div class="meta">Planned PromptLayer work and added Worldly</div>
+                  </div>
+                  <div class="list-item">
+                    <strong>stop · Apr 1</strong>
+                    <div class="meta">Updated preferences and wrote combined done entry</div>
+                  </div>
+                  <div class="list-item">
+                    <strong>weekly · Mar 30</strong>
+                    <div class="meta">Reviewed active projects and tightened next week</div>
+                  </div>
+                </div>
+              </aside>
+            </div>
+          </div>
+        </article>
+
+        <article class="frame">
+          <div class="caption">Journal</div>
+          <div class="app">
+            <div class="toolbar">
+              <div class="traffic"><span></span><span></span><span></span></div>
+              <div class="toolbar-title">Journal</div>
+            </div>
+            <div class="shell">
+              <aside class="rail">
+                <div class="brand">Worldly</div>
+                <div class="rail-group">
+                  <div class="rail-item">⌂ Home</div>
+                  <div class="rail-item">▣ Projects</div>
+                  <div class="rail-item">⊙ Inbox</div>
+                  <div class="rail-item">↺ History</div>
+                  <div class="rail-item is-active">✦ Journal</div>
+                  <div class="rail-item">⋯ Preferences</div>
+                </div>
+              </aside>
+
+              <section class="workspace">
+                <div class="detail-panel">
+                  <div class="top-row">
+                    <div class="title">Boringly reliable</div>
+                  </div>
+
+                  <div class="card">
+                    <div class="label">Journal</div>
+                    <div class="support">
+                      Self-respect grows from evidence. Reliability is not a trait you wait
+                      for, it is built by making visible promises and keeping them.
+                    </div>
+                    <br />
+                    <div class="support">
+                      A strong day is usually not dramatic. It is a day where the important
+                      thing moved, the open loops got captured, and the story stayed honest.
+                    </div>
+                  </div>
+                </div>
+              </section>
+
+              <aside class="right-rail">
+                <div class="side-card">
+                  <div class="label">Journal artifacts</div>
+                </div>
+
+                <div class="list-panel">
+                  <div class="list-item is-active">
+                    <strong>Boringly reliable</strong>
+                    <div class="meta">Reflection on reliability and evidence</div>
+                  </div>
+                  <div class="list-item">
+                    <strong>Visa</strong>
+                    <div class="meta">Immigration uncertainty and planning</div>
+                  </div>
+                </div>
+              </aside>
+            </div>
+          </div>
+        </article>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>
