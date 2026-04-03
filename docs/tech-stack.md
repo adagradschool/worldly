@@ -56,10 +56,16 @@ Alternative:
 
 - `PostgreSQL`
 
-Likely hosting options:
+Current dev path:
 
-- `RDS PostgreSQL`
-- or `Aurora PostgreSQL` if/when autoscaling becomes useful
+- `Aurora PostgreSQL Serverless v2`
+- `Data API` access from the CRUD Lambda
+
+Why:
+
+- keeps the CRUD Lambda out of a VPC for now
+- supports a very small thin backend slice
+- gives us a managed Postgres-compatible base we can evolve from
 
 ### Object Storage
 
@@ -67,8 +73,9 @@ Likely hosting options:
 
 Use:
 
-- immutable Markdown artifact blobs
-- versioned artifact storage
+- immutable accepted workspace snapshots
+- immutable draft workspace snapshots while a ritual is open
+- immutable Markdown artifact version blobs
 
 ### Retrieval
 

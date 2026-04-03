@@ -2,8 +2,11 @@
 
 ## Goal
 
-Build *Worldly* in an order that derisks the highest-uncertainty parts first and delays polish,
-surface area, and infrastructure complexity until the core product loop is proven.
+Build *Worldly* in an order that derisks the hardest unknowns first and avoids assuming the full
+backend stack exists before the core runtime model is proven.
+
+Now that the `pi` boundary is proven, the next phases should optimize for stable seams and avoid
+temporary local layers that would later be replaced.
 
 ## Sequence
 
@@ -11,41 +14,39 @@ surface area, and infrastructure complexity until the core product loop is prove
 
 ### Summary
 
-Prototype the agent boundary as a draft Markdown workspace abstraction instead of a large
-Worldly-specific tool API.
+Prove that `pi` works well against a generic Markdown workspace abstraction instead of a bespoke
+Worldly tool API.
 
 ### Purpose
 
-This is the biggest unknown in the system.
+This is the highest-risk technical assumption in the system.
 
-If this abstraction does not work well, the rest of the runtime design should change before more
-implementation accumulates.
+If this abstraction is wrong, the rest of the architecture should change before more code is
+written.
 
 ### Artifacts
 
 - `docs/pi-agent-design.md`
-- a prototype harness outside or inside the repo
+- a real `pi` prototype harness
 - sample workspace fixtures:
   - `today.md`
   - `inbox.md`
   - `preferences.md`
-  - one project folder
-  - one journal artifact
+  - project docs
+  - journal docs
 
 ### Definition of Done
 
-- the agent can read, search, and edit a fake draft workspace
-- the agent naturally makes small, legible document changes
-- the prototype proves that generic document/file primitives are good enough
-- we can clearly choose between:
-  - draft workspace abstraction
-  - or a more bespoke tool strategy
+- the agent can read, search, and edit a draft workspace
+- ritual prompts like `capture`, `/start`, `/stop`, and `/weekly` work credibly
+- generic file/document tools are validated as the right model boundary
+- we know what prompt/context engineering is required to keep edits legible
 
 ## 2. Lock Auth and Identity
 
 ### Summary
 
-Decide and validate the account/auth boundary before building real backend flows.
+Decide and validate the real account/auth boundary before building the durable backend contract.
 
 ### Purpose
 
@@ -53,9 +54,10 @@ Auth shapes:
 
 - user id semantics
 - ownership boundaries
-- DB schema
-- API contracts
+- persistence layout
 - runtime authorization
+
+This is a stable seam and should be locked before the rest of the stack grows around it.
 
 ### Artifacts
 
@@ -67,128 +69,125 @@ Auth shapes:
 ### Definition of Done
 
 - frontend auth flow is chosen
-- CRUD backend can verify authenticated users
-- agent runtime can be scoped to a Worldly user safely
 - one canonical `user_id` model is locked
+- authenticated requests can be verified
+- runtime actions can be scoped to a Worldly user safely
 
-## 3. Lock the Artifact + Staging Model
-
-### Summary
-
-Implement the minimal DB + S3 state machine for accepted versions, staged proposals, and
-semantic commits.
-
-### Purpose
-
-This proves the storage model works before UI and agent orchestration add complexity.
-
-### Artifacts
-
-- DB schema
-- object key strategy
-- version write path
-- staged change set model
-- accept/reset flows
-
-### Definition of Done
-
-- accepted artifact versions can be created and read
-- staged proposals can point to immutable proposed versions
-- diffs between current and proposed state are generated cleanly
-- acceptance promotes staged versions deterministically
-- semantic commits are written and queryable
-- reset/discard leaves accepted state untouched
-
-## 4. Build the CRUD Backend Skeleton
+## 3. Build the Thin Real Backend Contract
 
 ### Summary
 
-Build the boring product API around the now-validated auth and storage model.
+Build the smallest real product backend contract that everything else can target.
 
 ### Purpose
 
-This gives the frontend and runtime a clean system-of-record layer before agent complexity comes
-in.
+This gives persistence, runtime, and frontend one stable shape to build against and avoids a
+throwaway local backend layer.
 
 ### Artifacts
 
 - authenticated API routes
-- artifact queries
-- project queries
-- staged change APIs
-- commit/reset APIs
+- run creation endpoint
+- run event stream contract
+- current-state query contract
+- accept/reset contract
 
 ### Definition of Done
 
-- the API can serve current state for home and document surfaces
-- staged proposals can be created, inspected, accepted, and reset
-- project and history queries work against real data
+- the contract for `start run`, `stream run`, `get current state`, and `accept/reset` is fixed
+- both frontend and runtime can target the same real interface
+- the API shape is stable enough to build persistence and runtime behind it
 
-## 5. Build the Separate Agent Runtime Skeleton
+## 4. Lock Real Persistence
 
 ### Summary
 
-Stand up a separate long-running runtime for rituals with structured streaming.
+Implement the real snapshot persistence model:
+
+- S3 workspace snapshots
+- Postgres artifact extracts and metadata
+- current snapshot pointers
 
 ### Purpose
 
-This creates the execution boundary between CRUD and long-running reasoning.
+This locks the durable state model early and avoids rewriting a local storage engine later.
 
 ### Artifacts
 
-- ritual run creation flow
-- runtime service boundary
-- streaming event schema
-- runtime-to-backend auth/authorization
+- snapshot object key strategy
+- snapshot metadata tables
+- artifact extract tables
+- hydration/persist adapter
+- diff and accept/reset logic
 
 ### Definition of Done
 
-- CRUD can create a ritual run
-- runtime can attach to that run
-- runtime can emit structured progress events
-- frontend can subscribe to a run stream
-- runtime can stage proposals through the backend
+- accepted snapshots can be loaded from object storage
+- draft snapshots can be persisted and discarded
+- Postgres reflects current extracted state
+- acceptance produces a new accepted snapshot deterministically
+- reset/discard leaves accepted state untouched
+
+## 5. Build the Agent Runtime
+
+### Summary
+
+Stand up the long-running ritual runtime against the real backend contract and real persistence.
+
+### Purpose
+
+This creates the durable execution boundary between CRUD and long-running reasoning without
+introducing temporary infrastructure.
+
+### Artifacts
+
+- runtime service boundary
+- structured event stream
+- runtime filesystem hydration
+- ritual execution loop
+
+### Definition of Done
+
+- a ritual run can start against a real hydrated draft workspace
+- the runtime can stream progress and assistant output
+- the runtime can ask follow-up questions mid-run
+- the runtime can produce a reviewable draft state
 
 ## 6. Build the Primary Frontend Loop
 
 ### Summary
 
-Implement only the core product loop:
-
-- `Home`
-- ritual thread
-- `View edits`
+Implement the core product loop against the real backend contract.
 
 ### Purpose
 
-This is the main behavior of the product.
-
-Everything else is secondary.
+This proves the UX on top of the same contract that production will use.
 
 ### Artifacts
 
-- mobile-first home composer
-- ritual thread screen
-- staged edit screen
-- streaming UI
+- mobile-first `Home`
+- ritual thread
+- `View edits`
+- weekly question-loop UI
+- acceptance flow
 
 ### Definition of Done
 
-- user can start from home
-- a ritual can stream progress
-- a proposal can become reviewable
-- edits can be inspected
-- acceptance can happen from the thread
+- the user can start from `Home`
+- a ritual can stream progress into the thread
+- weekly can ask questions while background work continues
+- a proposal can be reviewed and accepted
+- the result updates visible canonical state
 
-## 7. Implement `/start` End to End
+## 7. Ship `/start` End to End
 
 ### Summary
 
-Ship one full ritual from capture to accepted state.
+Make one ritual fully real on the actual stack.
 
 ### Purpose
 
-`/start` exercises the most important product mechanics:
+`/start` exercises the most important mechanics:
 
 - context assembly
 - planning
@@ -200,123 +199,113 @@ Ship one full ritual from capture to accepted state.
 
 - start-day prompt/behavior contract
 - context assembly logic
-- plan generation logic
 - review summary generation
+- today update policy
 
 ### Definition of Done
 
-- the user can start their day from the real UI
-- the runtime reads current context correctly
-- the system stages `today` and related project updates
+- the user can run `/start` from the real UI
+- the runtime reads the correct workspace context
+- the system stages or accepts the right mutations
 - the user can review and accept the result
 
-## 8. Render Live Daily State
+## 8. Ship Capture End to End
 
 ### Summary
 
-Implement the live `Today` rendering model that reflects accepted state.
+Implement capture as its own first-class path, including auto-accept rules and journal routing.
 
 ### Purpose
 
-This proves that plans are not just generated, but become stable visible state in the product.
+Capture is a different product shape from review-heavy rituals.
+
+It needs its own policy before the product is complete.
 
 ### Artifacts
 
-- `Today` surface
-- preference-shaped section rendering
-- current-state queries
+- capture routing rules
+- inbox vs journal policy
+- auto-accept behavior
+- conversational capture refinement
 
 ### Definition of Done
 
-- accepted plans render clearly
-- `Today` reflects current canonical state
-- desktop can use `Today` as persistent context
+- quick capture can append to inbox without explicit review when appropriate
+- reflective capture can create or update journal artifacts
+- follow-up capture can refine the most recent captured item
+- capture writes durable state through the same snapshot model
 
-## 9. Implement `/stop` and `/weekly`
+## 9. Ship `/stop` and `/weekly`
 
 ### Summary
 
-Add the two next most important rituals after `/start`.
+Add the other two core rituals once `/start` and capture are solid.
 
 ### Purpose
 
 These validate:
 
-- journaling/done flows
-- history usage
-- reflection and pattern review
+- done/history usage
+- weekly question loops
+- reflection and preference updates
 
 ### Artifacts
 
 - shutdown ritual logic
-- weekly review ritual logic
-- done/journal/history queries
+- weekly review logic
+- done/history queries
+- preference update policy
 
 ### Definition of Done
 
 - `/stop` can create done/journal/preference updates
-- `/weekly` can reason over current state plus recent history
-- both rituals end in staged review and accepted commits
+- `/weekly` can ask questions, reason over history, and make grounded updates
+- both rituals end in coherent accepted or staged state transitions
 
 ## 10. Add Secondary Surfaces
 
 ### Summary
 
-Add the readable state surfaces around the main loop.
+Add the non-core browsing surfaces only after the ritual loop is real.
 
 ### Purpose
 
-These surfaces improve transparency and browsing, but they are not needed to validate the core
-product loop.
+These surfaces are important, but they should sit on top of proven state and ritual flows.
 
 ### Artifacts
 
-- `Projects`
-- `Project detail`
-- `History`
-- `Journal`
-- `Preferences`
+- projects
+- history
+- journal
+- preferences
 
 ### Definition of Done
 
-- users can inspect canonical documents and semantic history
-- these surfaces are read-first and coherent with ritual-driven mutation
+- users can browse current project, journal, and history artifacts
+- current and past conversation artifacts are readable
+- these surfaces reflect canonical persisted state
 
-## 11. Deployment and Ops Hardening
+## 11. Harden Deployment and Operations
 
 ### Summary
 
-Only after the product loop works, harden the deployment story.
+Only after the product loop works, lock the hosted topology.
 
 ### Purpose
 
-Avoid spending infrastructure effort before the core behavior is proven.
+Infra should follow product reality, not lead it.
 
 ### Artifacts
 
-- frontend deployment
-- CRUD deployment
-- runtime deployment
-- observability
-- backup and retention
+- hosted frontend
+- hosted runtime
+- hosted CRUD API
+- Cognito wiring
+- S3/Postgres provisioning
+- logs/metrics/error tracking
 
 ### Definition of Done
 
-- frontend, CRUD, runtime, DB, and object storage run in a stable environment
-- auth works in deployed environments
-- streaming works in deployed environments
-- backups and logs exist
-
-## Order Summary
-
-1. Derisk the Pi agent boundary
-2. Lock auth and identity
-3. Lock the artifact + staging model
-4. Build the CRUD backend skeleton
-5. Build the separate agent runtime skeleton
-6. Build the primary frontend loop
-7. Implement `/start` end to end
-8. Render live daily state
-9. Implement `/stop` and `/weekly`
-10. Add secondary surfaces
-11. Deployment and ops hardening
+- the app can run end to end in the target cloud setup
+- auth, CRUD, runtime, and storage all work together
+- backups, logs, and basic operational visibility exist

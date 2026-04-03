@@ -73,13 +73,13 @@ Use three logical stores.
 Use Postgres for:
 
 - users
+- user auth identities
 - projects
 - artifact metadata and extracted current content
 - workspace snapshot metadata and current pointers
 - ritual runs
 - staged changes
 - commits
-- lenspacks
 - retrieval metadata
 
 ## 2. Object Store
@@ -117,6 +117,7 @@ Fields:
 - `email`
 - `display_name`
 - `timezone`
+- `current_accepted_snapshot_id` nullable
 - `settings_json`
 - `created_at`
 - `updated_at`
@@ -125,6 +126,7 @@ Notes:
 
 - identity is product-level, not provider-level
 - `settings_json` can hold rendering and ritual preferences
+- `current_accepted_snapshot_id` is the canonical pointer for runtime hydration and new ritual runs
 
 ## Artifact
 
@@ -388,39 +390,12 @@ Fields:
 - `artifact_version_id`
 - `change_type`
 
-## Lenspack
-
-Represents a reusable reasoning module.
-
-Fields:
-
-- `id`
-- `owner_user_id` nullable
-- `visibility`
-- `slug`
-- `name`
-- `description`
-- `version`
-- `content_json`
-- `created_at`
-- `updated_at`
-
-## RitualLenspack
-
-Join between ritual runs and applied lenspacks.
-
-Fields:
-
-- `id`
-- `ritual_run_id`
-- `lenspack_id`
-- `applied_reason`
-
 ## Suggested Relational Tables
 
 V1 should likely include:
 
 - `users`
+- `user_auth_identities`
 - `projects`
 - `artifacts`
 - `artifact_versions`
@@ -431,8 +406,6 @@ V1 should likely include:
 - `staged_artifact_changes`
 - `commits`
 - `commit_artifacts`
-- `lenspacks`
-- `ritual_lenspacks`
 
 ## Artifact Strategy
 
