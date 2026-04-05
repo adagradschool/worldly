@@ -1,0 +1,20 @@
+{
+  "name": "worldly-runtime-service",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs",
+    "run:agent": "node run-agent.mjs",
+    "run:smoke": "node run-smoke.mjs",
+    "run:server": "node server.mjs"
+  },
+  "dependencies": {
+    "@aws-sdk/client-secrets-manager": "^3.922.0",
+    "@mariozechner/pi-agent-core": "^0.64.0",
+    "@sinclair/typebox": "^0.34.41",
+    "@aws-sdk/client-s3": "^3.922.0",
+    "dotenv": "^17.2.3",
+    "ws": "^8.18.3"
+  }
+}

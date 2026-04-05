@@ -1,4 +1,4 @@
-import { CfnOutput, RemovalPolicy, Stack, StackProps } from "aws-cdk-lib";
+import { CfnOutput, Duration, RemovalPolicy, Stack, StackProps } from "aws-cdk-lib";
 import * as ec2 from "aws-cdk-lib/aws-ec2";
 import * as rds from "aws-cdk-lib/aws-rds";
 import * as s3 from "aws-cdk-lib/aws-s3";
@@ -30,8 +30,9 @@ export class WorldlyDbStack extends Stack {
         subnetType: ec2.SubnetType.PUBLIC,
       },
       writer: rds.ClusterInstance.serverlessV2("writer"),
-      serverlessV2MinCapacity: 0.5,
+      serverlessV2MinCapacity: 0,
       serverlessV2MaxCapacity: 2,
+      serverlessV2AutoPauseDuration: Duration.minutes(10),
       defaultDatabaseName: databaseName,
       credentials: rds.Credentials.fromGeneratedSecret("worldly_admin"),
       enableDataApi: true,

@@ -39,18 +39,21 @@ Responsibilities:
 ### Agent Runtime
 
 - separate from CRUD
-- current AWS-leaning option: `Amazon Bedrock AgentCore Runtime`
+- `Amazon Bedrock AgentCore Runtime`
 
 Responsibilities:
 
 - long-running ritual execution
 - streaming progress
+- bidirectional ritual chat
 - tool use
 - proposal generation
 
-Alternative:
+Why:
 
-- self-hosted container runtime later if needed
+- scales to zero
+- supports HTTP streaming and WebSocket sessions
+- fits intermittent ritual execution better than always-on containers
 
 ### Database
 
@@ -96,7 +99,7 @@ Use:
 
 - frontend hosting choice
 - Lambda vs small API container for CRUD
-- AgentCore vs self-hosted runtime
+- self-hosted runtime later if AgentCore becomes constraining
 
 ### Stickier Decisions
 

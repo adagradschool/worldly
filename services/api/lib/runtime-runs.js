@@ -15,6 +15,34 @@ function normalizeRuntimeStatusInput(body) {
 }
 
 function createRuntimeRunsService(db) {
+  async function getRuntimeBootstrap({ userId, runId }) {
+    return db.firstRecordAsObject(
+      await db.executeStatement(
+        `
+          SELECT
+            r.id,
+            r.user_id,
+            r.ritual_type,
+            r.surface,
+            r.entry_mode,
+            r.user_intent,
+            r.status,
+            r.base_snapshot_id,
+            r.conversation_artifact_id,
+            r.started_at,
+            s.object_key AS base_snapshot_object_key,
+            s.snapshot_sha256 AS base_snapshot_sha256
+          FROM ritual_runs r
+          LEFT JOIN workspace_snapshots s ON s.id = r.base_snapshot_id
+          WHERE r.id = CAST(:run_id AS uuid)
+            AND r.user_id = CAST(:user_id AS uuid)
+          LIMIT 1
+        `,
+        [db.dbParameter("run_id", runId), db.dbParameter("user_id", userId)],
+      ),
+    );
+  }
+
   async function updateRunStatus({ userId, runId, status, summaryText }) {
     return db.firstRecordAsObject(
       await db.executeStatement(
@@ -42,6 +70,7 @@ function createRuntimeRunsService(db) {
   }
 
   return {
+    getRuntimeBootstrap,
     updateRunStatus,
   };
 }

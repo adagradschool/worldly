@@ -1,6 +1,7 @@
 "use strict";
 
 const { getBearerToken, getClaims, json, parseJsonBody } = require("./lib/http");
+const { normalizeProposalInput } = require("./lib/proposals");
 const { normalizeRuntimeStatusInput } = require("./lib/runtime-runs");
 const { normalizeRitualRunInput } = require("./lib/ritual-runs");
 
@@ -20,7 +21,54 @@ function createHandler(deps) {
       const path = event.rawPath;
       const runtimeToken = getBearerToken(event);
 
-      const runtimeRunId = method === "POST" ? routeMatch(path, /^\/runtime\/runs\/([^/]+)\/(events|status)$/) : null;
+      const runtimeBootstrapRunId = method === "GET" ? routeMatch(path, /^\/runtime\/runs\/([^/]+)\/bootstrap$/) : null;
+      if (runtimeBootstrapRunId) {
+        let runtimeClaims;
+        try {
+          runtimeClaims = deps.verifyRuntimeToken(runtimeToken);
+        } catch (error) {
+          if (error?.message === "invalid_runtime_token" || error?.message === "expired_runtime_token") {
+            return json(401, { error: error.message });
+          }
+          throw error;
+        }
+
+        if (runtimeClaims.runId !== runtimeBootstrapRunId || runtimeClaims.scope !== "ritual:run") {
+          return json(403, { error: "runtime_scope_mismatch" });
+        }
+
+        const bootstrap = await deps.getRuntimeBootstrap({
+          userId: runtimeClaims.userId,
+          runId: runtimeBootstrapRunId,
+        });
+
+        if (!bootstrap) {
+          return notFound();
+        }
+
+        return json(200, {
+          run: {
+            id: bootstrap.id,
+            userId: bootstrap.user_id,
+            ritualType: bootstrap.ritual_type,
+            surface: bootstrap.surface,
+            entryMode: bootstrap.entry_mode,
+            userIntent: bootstrap.user_intent,
+            status: bootstrap.status,
+            conversationArtifactId: bootstrap.conversation_artifact_id,
+            startedAt: bootstrap.started_at,
+          },
+          baseSnapshot: bootstrap.base_snapshot_id
+            ? {
+                id: bootstrap.base_snapshot_id,
+                objectKey: bootstrap.base_snapshot_object_key,
+                sha256: bootstrap.base_snapshot_sha256,
+              }
+            : null,
+        });
+      }
+
+      const runtimeRunId = method === "POST" ? routeMatch(path, /^\/runtime\/runs\/([^/]+)\/(events|status|proposal)$/) : null;
       if (runtimeRunId) {
         let runtimeClaims;
         try {
@@ -60,6 +108,21 @@ function createHandler(deps) {
             payload: appended.payload_json,
             createdAt: appended.created_at,
           });
+        }
+
+        if (path.endsWith("/proposal")) {
+          const proposalInput = normalizeProposalInput(parseJsonBody(event));
+          const submitted = await deps.submitProposal({
+            userId: runtimeClaims.userId,
+            runId: runtimeRunId,
+            ...proposalInput,
+          });
+
+          if (!submitted) {
+            return notFound();
+          }
+
+          return json(201, submitted);
         }
 
         const statusInput = normalizeRuntimeStatusInput(parseJsonBody(event));
@@ -146,6 +209,7 @@ function createHandler(deps) {
           ritualType: run.ritual_type,
           status: run.status,
           runtimeToken,
+          runtimeSessionId: run.id,
         });
       }
 
@@ -200,6 +264,8 @@ function createHandler(deps) {
             changeSetId: result.id,
             ritualRunId: result.ritual_run_id,
             status: result.status,
+            commitId: result.commit_id ?? null,
+            acceptedSnapshotId: result.accepted_snapshot_id ?? null,
             updatedAt: result.updated_at,
           });
         }
@@ -236,6 +302,13 @@ function createHandler(deps) {
         return json(409, { error: error.message });
       }
       if (error?.message === "invalid_runtime_status") {
+        return json(400, { error: error.message });
+      }
+      if (
+        error?.message === "invalid_proposal_body" ||
+        error?.message === "invalid_proposal_files" ||
+        error?.message === "invalid_proposal_changed_files"
+      ) {
         return json(400, { error: error.message });
       }
 

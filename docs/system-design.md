@@ -102,11 +102,19 @@ It should have no independent durable user memory.
 
 It reads current state and stages proposals through controlled tools.
 
+Current deployment target:
+
+- `Amazon Bedrock AgentCore Runtime`
+
 ### Runtime Contract
 
-The CRUD backend starts a ritual run and returns a run id.
+The CRUD backend starts a ritual run and returns:
 
-The agent runtime then emits structured events such as:
+- `runId`
+- short-lived `runtimeToken`
+- `runtimeSessionId` for the live ritual thread
+
+The client then invokes the managed runtime directly. The runtime emits structured events such as:
 
 - `status`
 - `message_delta`
@@ -117,6 +125,11 @@ The agent runtime then emits structured events such as:
 - `run_failed`
 
 The frontend renders these as a calm activity stream.
+
+The runtime transport should support both:
+
+- `POST /invocations` for one-shot or HTTP-streamed calls
+- `/ws` for bidirectional ritual chat
 
 ### Runtime Filesystem
 
@@ -236,8 +249,9 @@ Embeddings can come later if retrieval quality demands them.
 ### Keep Talking
 
 1. The ritual thread remains open.
-2. The agent runtime refines the staged proposal.
-3. The frontend updates the same pending review state.
+2. The client continues on the same runtime session.
+3. The agent runtime refines the staged proposal.
+4. The frontend updates the same pending review state.
 
 ## Frontend Surfaces and Backend Queries
 

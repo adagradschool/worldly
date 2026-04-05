@@ -107,7 +107,19 @@ export class WorldlyApiStack extends Stack {
     });
 
     api.addRoutes({
+      path: "/runtime/runs/{runId}/bootstrap",
+      methods: [apigwv2.HttpMethod.GET],
+      integration,
+    });
+
+    api.addRoutes({
       path: "/runtime/runs/{runId}/status",
+      methods: [apigwv2.HttpMethod.POST],
+      integration,
+    });
+
+    api.addRoutes({
+      path: "/runtime/runs/{runId}/proposal",
       methods: [apigwv2.HttpMethod.POST],
       integration,
     });

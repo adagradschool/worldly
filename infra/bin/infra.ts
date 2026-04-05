@@ -4,6 +4,7 @@ import { App } from "aws-cdk-lib";
 import { WorldlyApiStack } from "../lib/worldly-api-stack";
 import { WorldlyAuthStack } from "../lib/worldly-auth-stack";
 import { WorldlyDbStack } from "../lib/worldly-db-stack";
+import { WorldlyRuntimeStack } from "../lib/worldly-runtime-stack";
 
 function parseCsv(value: string | undefined, fallback: string[]) {
   if (!value) return fallback;
@@ -30,6 +31,10 @@ const allowedOrigins = parseCsv(process.env.WORLDLY_ALLOWED_ORIGINS, [
   "http://localhost:3000",
   "http://localhost:5173",
 ]);
+const openRouterSecretName =
+  (app.node.tryGetContext("openRouterSecretName") as string | undefined) ??
+  process.env.WORLDLY_OPENROUTER_SECRET_NAME ??
+  `worldly/${stage}/openrouter-api-key`;
 const env = {
   account: process.env.CDK_DEFAULT_ACCOUNT,
   region: process.env.CDK_DEFAULT_REGION,
@@ -48,10 +53,19 @@ const dbStack = new WorldlyDbStack(app, `WorldlyDb-${stage}`, {
   stage,
 });
 
-new WorldlyApiStack(app, `WorldlyApi-${stage}`, {
+const apiStack = new WorldlyApiStack(app, `WorldlyApi-${stage}`, {
   env,
   stage,
   auth: authStack,
   db: dbStack,
   allowedOrigins,
+});
+
+new WorldlyRuntimeStack(app, `WorldlyRuntimeManaged-${stage}`, {
+  env,
+  stage,
+  auth: authStack,
+  db: dbStack,
+  apiBaseUrl: apiStack.api.apiEndpoint,
+  openRouterSecretName,
 });

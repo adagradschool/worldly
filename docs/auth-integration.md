@@ -136,6 +136,7 @@ Notes:
 - the run is persisted in `ritual_runs`
 - `base_snapshot_id` is copied from the user's current accepted snapshot
 - the returned runtime token is what the separate runtime uses for write operations
+- `runtimeSessionId` is the stable session key the client should reuse for the live ritual thread
 
 ### `GET /state/home`
 
@@ -176,12 +177,26 @@ That gives us:
 - stable internal ownership keys
 - room for account linking if needed
 
+## Runtime Invocation Shape
+
+The intended frontend runtime flow is:
+
+1. authenticate with Cognito
+2. call `POST /ritual-runs`
+3. take the returned `runtimeToken` and `runtimeSessionId`
+4. invoke the Bedrock AgentCore runtime with:
+   - Cognito token for inbound auth
+   - `runtimeSessionId`
+   - payload containing the `runtimeToken`
+5. stream ritual events through AgentCore HTTP streaming or WebSocket
+
+The runtime still writes proposals and status back through the CRUD runtime contract.
+
 ## Immediate Next Steps
 
 1. Wire frontend hosted-login and callback handling.
-2. Move runtime event delivery from direct POST polling to the eventual stream transport.
-3. Add hydration logic in the runtime against the accepted snapshot object.
-4. Add staged draft snapshot persistence and change-set materialization.
+2. Wire frontend runtime invocation against AgentCore streaming.
+3. Keep improving session continuity across multi-turn rituals.
 
 ## Notes
 

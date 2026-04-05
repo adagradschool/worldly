@@ -5,6 +5,7 @@ const { createDataApi } = require("./lib/data-api");
 const { createChangeSetsService } = require("./lib/change-sets");
 const { createEventsService } = require("./lib/events");
 const { createObjectStore } = require("./lib/object-store");
+const { createProposalsService } = require("./lib/proposals");
 const { createRuntimeRunsService } = require("./lib/runtime-runs");
 const { createRitualRunsService } = require("./lib/ritual-runs");
 const { createStateService } = require("./lib/state");
@@ -31,6 +32,7 @@ const state = createStateService(db);
 const events = createEventsService(db);
 const changeSets = createChangeSetsService(db);
 const runtimeRuns = createRuntimeRunsService(db);
+const proposals = createProposalsService(db, objectStore);
 
 exports.handler = createHandler({
   stage: process.env.WORLDLY_STAGE ?? "unknown",
@@ -40,6 +42,8 @@ exports.handler = createHandler({
   getHomeState: state.getHomeState,
   getRunEvents: events.getRunEvents,
   appendRunEvent: events.appendRunEvent,
+  getRuntimeBootstrap: runtimeRuns.getRuntimeBootstrap,
+  submitProposal: proposals.submitProposal,
   acceptChangeSet: changeSets.acceptChangeSet,
   resetChangeSet: changeSets.resetChangeSet,
   updateRunStatus: runtimeRuns.updateRunStatus,

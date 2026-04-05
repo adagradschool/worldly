@@ -61,6 +61,24 @@ function createDeps(overrides = {}) {
       payload_json: payload,
       created_at: "2026-04-03T00:00:00Z",
     }),
+    getRuntimeBootstrap: async ({ runId }) => ({
+      id: runId,
+      user_id: "user-1",
+      ritual_type: "start",
+      surface: "home",
+      entry_mode: "button",
+      user_intent: "Start my day",
+      status: "running",
+      conversation_artifact_id: null,
+      started_at: "2026-04-03T00:00:00Z",
+      base_snapshot_id: "snap-1",
+      base_snapshot_object_key: "users/user-1/snapshots/snap-1.json",
+      base_snapshot_sha256: "abc123",
+    }),
+    submitProposal: async () => ({
+      changeSetId: "change-1",
+      proposedSnapshotId: "snap-2",
+    }),
     acceptChangeSet: async ({ changeSetId }) => ({
       id: changeSetId,
       ritual_run_id: "run-1",
@@ -140,6 +158,7 @@ test("POST /ritual-runs validates input and returns token", async () => {
   assert.equal(body.runId, "run-1");
   assert.equal(body.ritualType, "weekly");
   assert.equal(body.runtimeToken, "runtime-token");
+  assert.equal(body.runtimeSessionId, "run-1");
 });
 
 test("GET /ritual-runs/:id returns run detail", async () => {
@@ -229,6 +248,37 @@ test("POST /staged-change-sets/:id/accept returns transition contract", async ()
   assert.equal(body.status, "accepted");
 });
 
+test("GET /runtime/runs/:id/bootstrap returns runtime bootstrap contract", async () => {
+  const token = createRuntimeToken(
+    {
+      iss: "worldly-crud",
+      sub: "sub-1",
+      userId: "user-1",
+      runId: "run-1",
+      scope: "ritual:run",
+      iat: Math.floor(Date.now() / 1000),
+      exp: Math.floor(Date.now() / 1000) + 300,
+    },
+    "worldly-dev-runtime-secret",
+  );
+  const handler = createHandler(createDeps());
+  const response = await handler({
+    ...makeEvent({
+      method: "GET",
+      path: "/runtime/runs/run-1/bootstrap",
+      claims: null,
+    }),
+    headers: {
+      authorization: `Bearer ${token}`,
+    },
+  });
+
+  assert.equal(response.statusCode, 200);
+  const body = JSON.parse(response.body);
+  assert.equal(body.run.id, "run-1");
+  assert.equal(body.baseSnapshot.objectKey, "users/user-1/snapshots/snap-1.json");
+});
+
 test("POST /runtime/runs/:id/events appends an event", async () => {
   const token = createRuntimeToken(
     {
@@ -297,4 +347,45 @@ test("POST /runtime/runs/:id/status updates runtime-visible status", async () =>
   const body = JSON.parse(response.body);
   assert.equal(body.status, "awaiting_review");
   assert.equal(body.summaryText, "Plan ready");
+});
+
+test("POST /runtime/runs/:id/proposal persists a proposal contract", async () => {
+  const token = createRuntimeToken(
+    {
+      iss: "worldly-crud",
+      sub: "sub-1",
+      userId: "user-1",
+      runId: "run-1",
+      scope: "ritual:run",
+      iat: Math.floor(Date.now() / 1000),
+      exp: Math.floor(Date.now() / 1000) + 300,
+    },
+    "worldly-dev-runtime-secret",
+  );
+  const handler = createHandler(createDeps());
+  const response = await handler({
+    ...makeEvent({
+      method: "POST",
+      path: "/runtime/runs/run-1/proposal",
+      body: JSON.stringify({
+        files: {
+          "inbox.md": "# Inbox\n\n- Call landlord tomorrow morning about the lease\n",
+        },
+        changedFiles: ["inbox.md"],
+        summaryText: "Captured landlord follow-up",
+        review: {
+          changedFiles: ["inbox.md"],
+        },
+      }),
+      claims: null,
+    }),
+    headers: {
+      authorization: `Bearer ${token}`,
+    },
+  });
+
+  assert.equal(response.statusCode, 201);
+  const body = JSON.parse(response.body);
+  assert.equal(body.changeSetId, "change-1");
+  assert.equal(body.proposedSnapshotId, "snap-2");
 });
