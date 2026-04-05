@@ -1,27 +1,20 @@
-import crypto from "node:crypto";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+
+import {
+  ConfirmSignUpCommand,
+  CognitoIdentityProviderClient,
+  InitiateAuthCommand,
+  ResendConfirmationCodeCommand,
+  SignUpCommand,
+  type AuthenticationResultType,
+} from "@aws-sdk/client-cognito-identity-provider";
 
 import { getConfig } from "./config";
 
 export const COOKIE_ID_TOKEN = "worldly_id_token";
 export const COOKIE_ACCESS_TOKEN = "worldly_access_token";
 export const COOKIE_REFRESH_TOKEN = "worldly_refresh_token";
-export const COOKIE_PKCE_VERIFIER = "worldly_pkce_verifier";
-
-function base64UrlEncode(buffer: Buffer) {
-  return buffer
-    .toString("base64")
-    .replace(/\+/g, "-")
-    .replace(/\//g, "_")
-    .replace(/=+$/g, "");
-}
-
-export function createPkcePair() {
-  const verifier = base64UrlEncode(crypto.randomBytes(32));
-  const challenge = base64UrlEncode(crypto.createHash("sha256").update(verifier).digest());
-  return { verifier, challenge };
-}
 
 export async function getSessionTokens() {
   const store = await cookies();
@@ -33,52 +26,106 @@ export async function getSessionTokens() {
 export async function requireSession() {
   const { idToken, accessToken } = await getSessionTokens();
   if (!idToken || !accessToken) {
-    redirect("/api/auth/login");
+    redirect("/");
   }
   return { idToken, accessToken };
 }
 
-export function buildAuthorizeUrl(challenge: string) {
+function createCognitoClient() {
   const config = getConfig();
-  const redirectUri = `${config.appBaseUrl}/auth/callback`;
-  const url = new URL("/oauth2/authorize", config.cognitoBaseUrl);
-  url.searchParams.set("client_id", config.cognitoClientId);
-  url.searchParams.set("response_type", "code");
-  url.searchParams.set("scope", "openid email profile");
-  url.searchParams.set("redirect_uri", redirectUri);
-  url.searchParams.set("code_challenge_method", "S256");
-  url.searchParams.set("code_challenge", challenge);
-  return url.toString();
+  return new CognitoIdentityProviderClient({
+    region: config.awsRegion,
+  });
 }
 
-export async function exchangeCodeForTokens(code: string, verifier: string) {
+export async function signInWithPassword(email: string, password: string) {
   const config = getConfig();
-  const redirectUri = `${config.appBaseUrl}/auth/callback`;
-  const tokenUrl = new URL("/oauth2/token", config.cognitoBaseUrl);
+  const client = createCognitoClient();
 
-  const response = await fetch(tokenUrl, {
-    method: "POST",
-    headers: {
-      "content-type": "application/x-www-form-urlencoded",
-    },
-    body: new URLSearchParams({
-      grant_type: "authorization_code",
-      client_id: config.cognitoClientId,
-      code,
-      redirect_uri: redirectUri,
-      code_verifier: verifier,
+  const response = await client.send(
+    new InitiateAuthCommand({
+      AuthFlow: "USER_PASSWORD_AUTH",
+      ClientId: config.cognitoClientId,
+      AuthParameters: {
+        USERNAME: email,
+        PASSWORD: password,
+      },
     }),
-    cache: "no-store",
-  });
+  );
 
-  if (!response.ok) {
-    throw new Error(`token_exchange_failed:${response.status}`);
+  if (!response.AuthenticationResult?.IdToken || !response.AuthenticationResult.AccessToken) {
+    throw new Error("missing_authentication_result");
   }
 
-  return response.json() as Promise<{
-    access_token: string;
-    id_token: string;
-    refresh_token?: string;
-    expires_in: number;
-  }>;
+  return response.AuthenticationResult;
+}
+
+export async function signUpWithPassword(email: string, password: string) {
+  const config = getConfig();
+  const client = createCognitoClient();
+
+  return client.send(
+    new SignUpCommand({
+      ClientId: config.cognitoClientId,
+      Username: email,
+      Password: password,
+      UserAttributes: [{ Name: "email", Value: email }],
+    }),
+  );
+}
+
+export async function confirmSignUp(email: string, code: string) {
+  const config = getConfig();
+  const client = createCognitoClient();
+
+  return client.send(
+    new ConfirmSignUpCommand({
+      ClientId: config.cognitoClientId,
+      Username: email,
+      ConfirmationCode: code,
+    }),
+  );
+}
+
+export async function resendConfirmationCode(email: string) {
+  const config = getConfig();
+  const client = createCognitoClient();
+
+  return client.send(
+    new ResendConfirmationCodeCommand({
+      ClientId: config.cognitoClientId,
+      Username: email,
+    }),
+  );
+}
+
+export async function setSessionCookies(tokens: AuthenticationResultType) {
+  const store = await cookies();
+  const secure = process.env.NODE_ENV === "production";
+  const maxAge = tokens.ExpiresIn ?? 60 * 60;
+
+  store.set(COOKIE_ID_TOKEN, tokens.IdToken!, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure,
+    path: "/",
+    maxAge,
+  });
+  store.set(COOKIE_ACCESS_TOKEN, tokens.AccessToken!, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure,
+    path: "/",
+    maxAge,
+  });
+
+  if (tokens.RefreshToken) {
+    store.set(COOKIE_REFRESH_TOKEN, tokens.RefreshToken, {
+      httpOnly: true,
+      sameSite: "lax",
+      secure,
+      path: "/",
+      maxAge: 60 * 60 * 24 * 30,
+    });
+  }
 }

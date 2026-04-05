@@ -155,7 +155,7 @@ function createHandler(deps) {
 
       const claims = getClaims(event);
       const isProtectedRoute =
-        (method === "GET" && (path === "/me" || path === "/state/home")) ||
+        (method === "GET" && (path === "/me" || path === "/state/home" || path === "/state/projects" || path === "/state/history" || path === "/state/journal")) ||
         (method === "POST" && path === "/ritual-runs") ||
         (method === "GET" && /^\/ritual-runs\/[^/]+$/.test(path)) ||
         (method === "GET" && /^\/ritual-runs\/[^/]+\/events$/.test(path)) ||
@@ -181,6 +181,24 @@ function createHandler(deps) {
       if (method === "GET" && path === "/state/home") {
         const user = await deps.ensureUser(claims);
         const state = await deps.getHomeState({ userId: user.id });
+        return json(200, state);
+      }
+
+      if (method === "GET" && path === "/state/projects") {
+        const user = await deps.ensureUser(claims);
+        const state = await deps.getProjectsState({ userId: user.id });
+        return json(200, state);
+      }
+
+      if (method === "GET" && path === "/state/history") {
+        const user = await deps.ensureUser(claims);
+        const state = await deps.getHistoryState({ userId: user.id });
+        return json(200, state);
+      }
+
+      if (method === "GET" && path === "/state/journal") {
+        const user = await deps.ensureUser(claims);
+        const state = await deps.getJournalState({ userId: user.id });
         return json(200, state);
       }
 

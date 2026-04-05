@@ -4,6 +4,7 @@ const required = {
   cognitoBaseUrl: process.env.WORLDLY_COGNITO_BASE_URL,
   runtimeArn: process.env.WORLDLY_AGENT_RUNTIME_ARN,
   runtimeQualifier: process.env.WORLDLY_AGENT_RUNTIME_QUALIFIER,
+  awsRegion: process.env.AWS_REGION,
 };
 
 export function getConfig() {
@@ -19,6 +20,7 @@ export function getConfig() {
     cognitoBaseUrl: required.cognitoBaseUrl!,
     runtimeArn: required.runtimeArn!,
     runtimeQualifier: required.runtimeQualifier!,
+    awsRegion: required.awsRegion!,
     appBaseUrl: process.env.WORLDLY_APP_BASE_URL ?? "http://localhost:3000",
   };
 }
