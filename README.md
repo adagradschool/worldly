@@ -1,6 +1,14 @@
 # Worldly
 
-This repo has been reset to a docs-first baseline.
+This repo now contains the first working vertical slice of Worldly:
+
+- docs and wireframes
+- AWS infra via CDK
+- Cognito auth
+- CRUD API on Lambda + API Gateway
+- Aurora + S3 snapshot persistence
+- managed AgentCore runtime running `pi`
+- a minimal Next.js web app scaffold under [web](/Users/ada/fun/worldly/web)
 
 Primary docs:
 
@@ -13,4 +21,9 @@ Primary docs:
 - [Mobile Wireframes](/Users/ada/fun/worldly/docs/wireframes.html)
 - [Desktop Wireframes](/Users/ada/fun/worldly/docs/wireframes-desktop.html)
 
-There is intentionally no active app/runtime implementation in the repo right now.
+Implementation roots:
+
+- [infra](/Users/ada/fun/worldly/infra)
+- [services/api](/Users/ada/fun/worldly/services/api)
+- [services/runtime](/Users/ada/fun/worldly/services/runtime)
+- [web](/Users/ada/fun/worldly/web)

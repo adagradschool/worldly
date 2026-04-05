@@ -1,0 +1,12 @@
+{
+  "/_global-error/page": "/_global-error",
+  "/_not-found/page": "/_not-found",
+  "/api/auth/login/route": "/api/auth/login",
+  "/api/auth/logout/route": "/api/auth/logout",
+  "/api/home-state/route": "/api/home-state",
+  "/api/me/route": "/api/me",
+  "/api/ritual-runs/route": "/api/ritual-runs",
+  "/api/runtime/invoke/route": "/api/runtime/invoke",
+  "/auth/callback/route": "/auth/callback",
+  "/page": "/"
+}

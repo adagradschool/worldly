@@ -1,0 +1,7 @@
+{
+  "version": 3,
+  "sources": [],
+  "sections": [
+    {"offset": {"line": 4, "column": 0}, "map": {"version":3,"sources":["file:///Users/ada/fun/worldly/web/app/layout.tsx"],"sourcesContent":["import \"./globals.css\";\nimport type { ReactNode } from \"react\";\n\nexport const metadata = {\n  title: \"Worldly\",\n  description: \"Calm ritual operating surface\",\n};\n\nexport default function RootLayout({ children }: { children: ReactNode }) {\n  return (\n    <html lang=\"en\">\n      <body>\n        <div className=\"shell\">\n          <div className=\"page\">{children}</div>\n        </div>\n      </body>\n    </html>\n  );\n}\n"],"names":["metadata","title","description","RootLayout","children","lang","className"],"mappings":";;;;;;;;;AAGO,MAAMA,WAAW;IACtBC,OAAO;IACPC,aAAa;AACf;AAEe,SAASC,WAAW,EAAEC,QAAQ,EAA2B;IACtE,qBACE,8OAAC;QAAKC,MAAK;kBACT,cAAA,8OAAC;sBACC,cAAA,8OAAC;gBAAIC,WAAU;0BACb,cAAA,8OAAC;oBAAIA,WAAU;8BAAQF;;;;;;;;;;;;;;;;;;;;;AAKjC"}},
+    {"offset": {"line": 55, "column": 0}, "map": {"version":3,"sources":["file:///Users/ada/fun/worldly/web/node_modules/next/src/server/route-modules/app-page/vendored/rsc/react-jsx-dev-runtime.ts"],"sourcesContent":["module.exports = (\n  require('../../module.compiled') as typeof import('../../module.compiled')\n).vendored['react-rsc']!.ReactJsxDevRuntime\n"],"names":["module","exports","require","vendored","ReactJsxDevRuntime"],"mappings":"AAAAA,OAAOC,OAAO,GACZC,QAAQ,4HACRC,QAAQ,CAAC,YAAY,CAAEC,kBAAkB","ignoreList":[0]}}]
+}
