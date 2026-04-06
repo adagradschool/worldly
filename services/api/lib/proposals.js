@@ -337,6 +337,20 @@ function createProposalsService(db, objectStore) {
           transactionId,
         );
 
+        const changeType = artifact.current_version_id ? "replace" : "create";
+        const changeParams = [
+          db.dbParameter("change_set_id", changeSet.id),
+          db.dbParameter("artifact_id", artifact.id),
+          db.dbParameter("change_type", changeType),
+          db.dbParameter("proposed_version_id", versionId),
+          db.dbParameter("diff_text", null),
+          db.dbParameter("summary_text", `Updated ${artifact.title}`),
+          db.dbParameter("review_json", JSON.stringify({ path })),
+        ];
+        if (artifact.current_version_id) {
+          changeParams.push(db.dbParameter("before_version_id", artifact.current_version_id));
+        }
+
         await db.executeStatement(
           `
             INSERT INTO staged_artifact_changes (
@@ -353,23 +367,14 @@ function createProposalsService(db, objectStore) {
               CAST(:change_set_id AS uuid),
               CAST(:artifact_id AS uuid),
               :change_type,
-              CAST(:before_version_id AS uuid),
+              ${artifact.current_version_id ? "CAST(:before_version_id AS uuid)" : "NULL"},
               CAST(:proposed_version_id AS uuid),
               :diff_text,
               :summary_text,
               CAST(:review_json AS jsonb)
             )
           `,
-          [
-            db.dbParameter("change_set_id", changeSet.id),
-            db.dbParameter("artifact_id", artifact.id),
-            db.dbParameter("change_type", artifact.current_version_id ? "replace" : "create"),
-            db.dbParameter("before_version_id", artifact.current_version_id),
-            db.dbParameter("proposed_version_id", versionId),
-            db.dbParameter("diff_text", null),
-            db.dbParameter("summary_text", `Updated ${artifact.title}`),
-            db.dbParameter("review_json", JSON.stringify({ path })),
-          ],
+          changeParams,
           transactionId,
         );
       }

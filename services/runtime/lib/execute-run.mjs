@@ -117,14 +117,46 @@ export async function executeRun({
   }
 
   try {
+    // Persist user follow-up message for conversation history (DB only, not SSE — frontend already shows it)
+    if (userMessage && userMessage !== bootstrap.run.userIntent) {
+      await crud.appendRunEvent({
+        runtimeToken,
+        runId: resolvedRunId,
+        eventType: "user_message_sent",
+        payload: { content: userMessage },
+      });
+    }
+
     await emit("status", { label: "Running pi ritual engine" });
 
-    const tools = createWorkspaceTools(workspace);
+    const tools = createWorkspaceTools(workspace, { emit });
     const model = createOpenRouterModel();
-    const finalPrompt = buildPrompt({
-      ritualType: bootstrap.run.ritualType,
-      userIntent: userMessage ?? bootstrap.run.userIntent,
-    });
+
+    const isFollowUp = userMessage && userMessage !== bootstrap.run.userIntent;
+    let priorMessages = [];
+
+    if (isFollowUp) {
+      // Restore full agent message history from the last saved snapshot
+      try {
+        const eventsResponse = await crud.getRunEvents({ runtimeToken, runId: resolvedRunId });
+        const events = eventsResponse?.events ?? [];
+        const lastSnapshot = [...events].reverse().find((e) => e.event_type === "agent_messages_snapshot");
+        const snapshotPayload = lastSnapshot?.payload_json ?? lastSnapshot?.payload;
+        if (snapshotPayload?.messages) {
+          priorMessages = snapshotPayload.messages;
+          console.log("[runtime] restored agent messages snapshot", { count: priorMessages.length });
+        }
+      } catch (historyError) {
+        console.error("[runtime] failed to restore history", historyError?.message);
+      }
+    }
+
+    const finalPrompt = isFollowUp
+      ? userMessage
+      : buildPrompt({
+          ritualType: bootstrap.run.ritualType,
+          userIntent: userMessage ?? bootstrap.run.userIntent,
+        });
 
     const agent = new Agent({
       initialState: {
@@ -132,7 +164,7 @@ export async function executeRun({
         model,
         thinkingLevel: "off",
         tools,
-        messages: [],
+        messages: priorMessages,
       },
       toolExecution: getToolExecutionMode(),
     });
@@ -148,88 +180,97 @@ export async function executeRun({
       }
     });
 
+    console.log("[runtime] prompting agent", { ritualType: bootstrap.run.ritualType, isFollowUp, promptLength: finalPrompt.length, priorMessageCount: priorMessages.length });
+
     await agent.prompt(finalPrompt);
 
-    let changed = await workspace.listDraftChanges();
-    if (changed.length === 0) {
-      await emit("status", { label: "No draft change yet, retrying with explicit edit requirement" });
-
-      await agent.prompt(
-        [
-          "You have not made any workspace edits yet.",
-          "You must use tools to modify the workspace before you finish.",
-          bootstrap.run.ritualType === "capture"
-            ? "For capture, editing inbox.md is the acceptable default if nothing else is clearly better."
-            : "Make the smallest concrete edit that satisfies the ritual.",
-        ].join("\n"),
-      );
-
-      changed = await workspace.listDraftChanges();
+    // Save full agent message history for next turn
+    try {
+      await crud.appendRunEvent({
+        runtimeToken,
+        runId: resolvedRunId,
+        eventType: "agent_messages_snapshot",
+        payload: { messages: agent.state.messages },
+      });
+      console.log("[runtime] saved agent messages snapshot", { count: agent.state.messages.length });
+    } catch (snapshotError) {
+      console.error("[runtime] failed to save messages snapshot", snapshotError?.message);
     }
 
-    if (changed.length === 0 && bootstrap.run.ritualType === "capture") {
-      const applied = await ensureCaptureFallback(workspace, bootstrap.run.userIntent);
-      if (applied) {
-        changed = await workspace.listDraftChanges();
-        toolsUsed.push("runtime_capture_fallback");
-        if (!assistantText.trim()) {
-          assistantText = "Captured the item in inbox.md.";
-        }
+    console.log("[runtime] agent prompt complete", { assistantTextLength: assistantText.length, toolsUsed: [...toolsUsed] });
+
+    // Fallback: if the model produced text but never called send_message, emit it
+    if (assistantText.trim() && !toolsUsed.includes("send_message")) {
+      console.log("[runtime] fallback: emitting assistantText as user_message", { length: assistantText.trim().length });
+      await emit("user_message", { content: assistantText.trim() });
+    }
+
+    const changed = await workspace.listDraftChanges();
+    console.log("[runtime] draft changes", { count: changed.length, files: changed });
+
+    if (changed.length > 0) {
+      const diff = await workspace.diff();
+      // Build current file snapshot from disk (not the stale baseline)
+      const currentFiles = {};
+      for (const filePath of await workspace.listFiles()) {
+        currentFiles[filePath] = await workspace.readFile(filePath);
       }
-    }
-
-    const diff = await workspace.diff();
-    const proposal = await crud.submitProposal({
-      runtimeToken,
-      runId: resolvedRunId,
-      files: workspace.payload.files,
-      changedFiles: changed,
-      summaryText: assistantText.trim() || "Draft proposal ready",
-      review: {
+      const proposal = await crud.submitProposal({
+        runtimeToken,
+        runId: resolvedRunId,
+        files: currentFiles,
         changedFiles: changed,
-        diff: diff || null,
-        toolsUsed,
-      },
-    });
+        summaryText: assistantText.trim() || "Draft proposal ready",
+        review: {
+          changedFiles: changed,
+          diff: diff || null,
+          toolsUsed,
+        },
+      });
 
-    if (assistantText.trim()) {
-      await emit("message_delta", { text: assistantText.trim() });
+      // Auto-accept the proposal — confirmation happens conversationally before edits
+      console.log("[runtime] auto-accepting change set", proposal.changeSetId);
+      await crud.acceptChangeSet({
+        runtimeToken,
+        runId: resolvedRunId,
+        changeSetId: proposal.changeSetId,
+      });
+
+      await emit("changes_accepted", {
+        changedFiles: changed,
+        changeSetId: proposal.changeSetId,
+      });
+
+      return {
+        runId: resolvedRunId,
+        ritualType: bootstrap.run.ritualType,
+        changedFiles: changed,
+        diff,
+        assistantText: assistantText.trim() || null,
+        changeSetId: proposal.changeSetId,
+        proposedSnapshotId: proposal.proposedSnapshotId,
+        workspaceRoot: workspace.rootDir,
+      };
     }
 
-    const proposalPayload = {
-      changedFiles: changed,
-      diff: diff || null,
-      toolsUsed,
-      assistantText: assistantText.trim() || null,
-      changeSetId: proposal.changeSetId,
-      proposedSnapshotId: proposal.proposedSnapshotId,
-    };
-
-    await emit("proposal_updated", proposalPayload);
+    // No workspace changes — conversational turn, keep run open
     await crud.updateRunStatus({
       runtimeToken,
       runId: resolvedRunId,
-      status: "awaiting_review",
-      summaryText: assistantText.trim() || "Draft proposal ready",
+      status: "awaiting_input",
+      summaryText: assistantText.trim() || "Waiting for user input",
     });
-    if (typeof onEvent === "function") {
-      await onEvent({
-        eventType: "review_ready",
-        payload: proposalPayload,
-      });
-    }
 
     return {
       runId: resolvedRunId,
       ritualType: bootstrap.run.ritualType,
-      changedFiles: changed,
-      diff,
+      changedFiles: [],
+      diff: null,
       assistantText: assistantText.trim() || null,
-      changeSetId: proposal.changeSetId,
-      proposedSnapshotId: proposal.proposedSnapshotId,
       workspaceRoot: workspace.rootDir,
     };
   } catch (error) {
+    console.error("[runtime] execution failed", error?.message, error?.stack);
     try {
       await crud.updateRunStatus({
         runtimeToken,
@@ -238,7 +279,9 @@ export async function executeRun({
         summaryText: error?.message || "runtime_failed",
       });
       await emit("run_failed", { message: error?.message || "runtime_failed" });
-    } catch {}
+    } catch (inner) {
+      console.error("[runtime] failed to report failure", inner?.message);
+    }
     throw error;
   } finally {
     if (!keep) {

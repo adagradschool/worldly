@@ -7,7 +7,7 @@ function textResult(text, details = {}) {
   };
 }
 
-export function createWorkspaceTools(workspace) {
+export function createWorkspaceTools(workspace, { emit } = {}) {
   let writeQueue = Promise.resolve();
 
   async function queueWrite(operation) {
@@ -102,6 +102,36 @@ export function createWorkspaceTools(workspace) {
       async execute(_toolCallId, params) {
         const diff = await workspace.diff(params.path);
         return textResult(diff || "No diff.", { path: params.path ?? null });
+      },
+    },
+    {
+      name: "send_status",
+      label: "Send Status",
+      description:
+        "Send a brief, transient status update to the user. Use this to show what you are currently doing. These are collapsed after the next status arrives. Keep it short — a few words.",
+      parameters: Type.Object({
+        text: Type.String({ description: "Short status text, e.g. 'Reading inbox' or 'Reviewing projects'" }),
+      }),
+      async execute(_toolCallId, params) {
+        if (emit) {
+          await emit("status_update", { text: params.text });
+        }
+        return textResult("Status sent.", {});
+      },
+    },
+    {
+      name: "send_message",
+      label: "Send Message",
+      description:
+        "Send a meaningful, persistent message to the user. Use this for substantive communication: summaries, findings, proposed plans, questions, or explanations. These stay visible in the thread. Supports markdown.",
+      parameters: Type.Object({
+        content: Type.String({ description: "Message content. Markdown supported." }),
+      }),
+      async execute(_toolCallId, params) {
+        if (emit) {
+          await emit("user_message", { content: params.content });
+        }
+        return textResult("Message sent.", {});
       },
     },
   ];

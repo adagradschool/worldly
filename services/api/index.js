@@ -43,6 +43,8 @@ exports.handler = createHandler({
   getProjectsState: state.getProjectsState,
   getHistoryState: state.getHistoryState,
   getJournalState: state.getJournalState,
+  restoreSnapshot: state.restoreSnapshot,
+  updateArtifact: state.updateArtifact,
   getRunEvents: events.getRunEvents,
   appendRunEvent: events.appendRunEvent,
   getRuntimeBootstrap: runtimeRuns.getRuntimeBootstrap,

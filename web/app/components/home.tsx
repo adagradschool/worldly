@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState, useCallback } from "react";
+import Markdown from "react-markdown";
+import { MarkdownEditor } from "./markdown-editor";
 
 // --- Types ---
 
@@ -34,12 +36,21 @@ type ProjectData = {
   artifacts: Array<{ slug: string; title: string; content: string | null }>;
 };
 
-type CommitData = {
+type HistoryEvent = {
+  eventType: string;
+  payload: { content?: string; text?: string };
+  createdAt: string;
+};
+
+type RunData = {
   id: string;
-  commitType: string;
+  ritualType: string;
+  userIntent: string | null;
+  status: string;
   summary: string | null;
   createdAt: string;
-  touchedFiles: string[];
+  snapshotId: string | null;
+  events: HistoryEvent[];
 };
 
 type JournalEntry = {
@@ -132,16 +143,46 @@ const NAV_ITEMS: Array<{ id: Surface; label: string; icon: string }> = [
 
 // --- Helpers ---
 
-function formatEvent(event: EventItem): string | null {
+type ThreadMessage = {
+  kind: "message";
+  content: string;
+  sender: "agent" | "user";
+};
+
+type ThreadStatus = {
+  kind: "status";
+  text: string;
+};
+
+type ThreadItem = ThreadMessage | ThreadStatus;
+
+function classifyEvent(event: EventItem): ThreadItem | null {
+  // User's own sent messages
+  if (event.eventType === "user_message_sent" && event.payload && typeof event.payload === "object" && "content" in event.payload) {
+    return { kind: "message", content: String((event.payload as { content: string }).content), sender: "user" };
+  }
+
+  // New structured events from send_message / send_status tools
+  if (event.eventType === "user_message" && event.payload && typeof event.payload === "object" && "content" in event.payload) {
+    return { kind: "message", content: String((event.payload as { content: string }).content), sender: "agent" };
+  }
+  if (event.eventType === "status_update" && event.payload && typeof event.payload === "object" && "text" in event.payload) {
+    return { kind: "status", text: String((event.payload as { text: string }).text) };
+  }
+
+  // Legacy events
   if (event.eventType === "status" && event.payload && typeof event.payload === "object" && "label" in event.payload) {
     const raw = String((event.payload as { label: string }).label);
-    return STATUS_REWRITES[raw] ?? raw;
+    return { kind: "status", text: STATUS_REWRITES[raw] ?? raw };
   }
   if (event.eventType === "message_delta" && event.payload && typeof event.payload === "object" && "text" in event.payload) {
-    return String((event.payload as { text: string }).text);
+    const text = String((event.payload as { text: string }).text).trim();
+    if (text && text !== "..." && text.length > 3) {
+      return { kind: "message", content: text, sender: "agent" };
+    }
+    return null;
   }
-  if (event.eventType === "proposal_updated") return "Draft updated";
-  if (event.eventType === "review_ready") return "Ready for review";
+  if (event.eventType === "changes_accepted") return { kind: "status", text: "Changes saved" };
   return null;
 }
 
@@ -210,40 +251,59 @@ function DocView({ blocks }: { blocks: DocBlock[] }) {
   );
 }
 
+// --- ThreadView component ---
+
+function ThreadView({ events, isStreaming }: { events: EventItem[]; isStreaming?: boolean }) {
+  const items = useMemo(() => {
+    const classified: ThreadItem[] = [];
+    for (const event of events) {
+      const item = classifyEvent(event);
+      if (item) classified.push(item);
+    }
+    return classified;
+  }, [events]);
+
+  const messages = items.filter((i): i is ThreadMessage => i.kind === "message");
+  const lastStatus = [...items].reverse().find((i): i is ThreadStatus => i.kind === "status");
+  const isComplete = events.some((e) => e.eventType === "changes_accepted" || e.eventType === "result");
+
+  return (
+    <>
+      {messages.map((msg, index) => (
+        <div key={`msg-${index}`} className={`thread-message${msg.sender === "user" ? " is-user" : ""}`}>
+          <Markdown>{msg.content}</Markdown>
+        </div>
+      ))}
+      {isStreaming ? (
+        <div className="thread-status">
+          <span className="spinner" />
+          <span>{lastStatus?.text ?? "Thinking"}</span>
+        </div>
+      ) : null}
+    </>
+  );
+}
+
 // --- Surface components ---
 
-function InboxSurface({ artifact }: { artifact: ArtifactData | null }) {
-  const blocks = useMemo(
-    () => parseDocBlocks(artifact?.content ?? ""),
-    [artifact],
-  );
-
+function InboxSurface({ artifact, onSave }: { artifact: ArtifactData | null; onSave?: () => void }) {
   return (
     <>
       <section className="surface-doc">
         <h2 className="surface-title">Inbox</h2>
-        {blocks.length > 0 ? <DocView blocks={blocks} /> : (
-          <div className="surface-empty"><p>Your inbox is empty.</p></div>
-        )}
+        <MarkdownEditor content={artifact?.content ?? "# Inbox\n\n"} slug="inbox" onSave={onSave} />
       </section>
       <aside className="home-shell-context" />
     </>
   );
 }
 
-function PreferencesSurface({ artifact }: { artifact: ArtifactData | null }) {
-  const blocks = useMemo(
-    () => parseDocBlocks(artifact?.content ?? ""),
-    [artifact],
-  );
-
+function PreferencesSurface({ artifact, onSave }: { artifact: ArtifactData | null; onSave?: () => void }) {
   return (
     <>
       <section className="surface-doc">
         <h2 className="surface-title">Preferences</h2>
-        {blocks.length > 0 ? <DocView blocks={blocks} /> : (
-          <div className="surface-empty"><p>No preferences set yet.</p></div>
-        )}
+        <MarkdownEditor content={artifact?.content ?? "# Preferences\n\n"} slug="preferences" onSave={onSave} />
       </section>
       <aside className="home-shell-context" />
     </>
@@ -331,23 +391,36 @@ function ProjectsSurface() {
 }
 
 function HistorySurface() {
-  const [commits, setCommits] = useState<CommitData[]>([]);
+  const [runs, setRuns] = useState<RunData[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
+  const [restoring, setRestoring] = useState(false);
 
   useEffect(() => {
     fetch("/api/state/history")
       .then((r) => r.json())
       .then((data) => {
-        const list = data.commits ?? [];
-        setCommits(list);
+        const list = data.runs ?? [];
+        setRuns(list);
         if (list.length > 0) setSelectedId(list[0].id);
         setLoaded(true);
       })
       .catch(() => setLoaded(true));
   }, []);
 
-  const selected = commits.find((c) => c.id === selectedId);
+  const selected = runs.find((r) => r.id === selectedId);
+  const messages = selected?.events.filter((e) => e.eventType === "user_message" || e.eventType === "user_message_sent") ?? [];
+
+  async function handleRestore() {
+    if (!selected?.snapshotId || restoring) return;
+    setRestoring(true);
+    await fetch("/api/state/restore", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ snapshotId: selected.snapshotId }),
+    });
+    setRestoring(false);
+  }
 
   if (!loaded) return <section className="surface-doc" />;
 
@@ -367,18 +440,32 @@ function HistorySurface() {
     <>
       <section className="surface-workspace">
         <div className="surface-top-row">
-          <h2 className="surface-title">{selected.commitType} · {formatDate(selected.createdAt)}</h2>
+          <h2 className="surface-title">{selected.ritualType} · {formatDate(selected.createdAt)}</h2>
+          {selected.snapshotId ? (
+            <button
+              className="button secondary"
+              type="button"
+              onClick={() => void handleRestore()}
+              disabled={restoring}
+            >
+              {restoring ? "Restoring…" : "Restore to this version"}
+            </button>
+          ) : null}
         </div>
-        <div className="surface-card">
-          <div className="surface-card-label">Summary</div>
-          <p className="surface-card-text">{selected.summary ?? "No summary."}</p>
-        </div>
-        {selected.touchedFiles.length > 0 ? (
-          <div className="surface-card">
-            <div className="surface-card-label">Touched</div>
-            {selected.touchedFiles.map((f) => (
-              <p className="surface-card-text" key={f}>{f}</p>
+        {selected.userIntent ? (
+          <p className="surface-card-text">{selected.userIntent}</p>
+        ) : null}
+        {messages.length > 0 ? (
+          <div className="history-thread">
+            {messages.map((evt, i) => (
+              <div key={`evt-${i}`} className={`thread-message${evt.eventType === "user_message_sent" ? " is-user" : ""}`}>
+                <Markdown>{evt.payload.content ?? ""}</Markdown>
+              </div>
             ))}
+          </div>
+        ) : selected.summary ? (
+          <div className="surface-card">
+            <p className="surface-card-text">{selected.summary}</p>
           </div>
         ) : null}
       </section>
@@ -386,14 +473,14 @@ function HistorySurface() {
       <aside className="home-shell-context">
         <h2 className="home-shell-sidebar-label">History</h2>
         <div className="surface-list-panel">
-          {commits.map((commit) => (
+          {runs.map((run) => (
             <div
-              key={commit.id}
-              className={`surface-list-item${commit.id === selectedId ? " is-active" : ""}`}
-              onClick={() => setSelectedId(commit.id)}
+              key={run.id}
+              className={`surface-list-item${run.id === selectedId ? " is-active" : ""}`}
+              onClick={() => setSelectedId(run.id)}
             >
-              <strong>{commit.commitType} · {formatDate(commit.createdAt)}</strong>
-              <div className="meta">{commit.summary ?? ""}</div>
+              <strong>{run.ritualType} · {formatDate(run.createdAt)}</strong>
+              <div className="meta">{run.summary ?? run.userIntent ?? ""}</div>
             </div>
           ))}
         </div>
@@ -479,27 +566,35 @@ export function HomeApp() {
   const [isRitualMenuOpen, setIsRitualMenuOpen] = useState(false);
   const [selectedRitual, setSelectedRitual] = useState<Exclude<RitualType, "capture">>("start");
   const [selectedSurface, setSelectedSurface] = useState<Surface>("home");
+  const [activeRun, setActiveRun] = useState<{ runId: string; runtimeToken: string; sessionId: string; changeSetId?: string } | null>(null);
+  const [isStreaming, setIsStreaming] = useState(false);
+
+  const refreshHomeState = useCallback(async () => {
+    const [meResponse, homeResponse] = await Promise.all([fetch("/api/me"), fetch("/api/home-state")]);
+    if (meResponse.status === 401 || homeResponse.status === 401) {
+      window.location.href = "/api/auth/logout";
+      return;
+    }
+    if (!meResponse.ok || !homeResponse.ok) {
+      throw new Error("home_state_failed");
+    }
+    const home = (await homeResponse.json()) as HomeStateResponse;
+    setHomeState(home);
+    setLoadError(null);
+  }, []);
 
   useEffect(() => {
-    async function load() {
-      const [meResponse, homeResponse] = await Promise.all([fetch("/api/me"), fetch("/api/home-state")]);
-      if (meResponse.status === 401 || homeResponse.status === 401) {
-        window.location.href = "/api/auth/logout";
-        return;
-      }
-      if (!meResponse.ok || !homeResponse.ok) {
-        throw new Error("home_state_failed");
-      }
-      const home = (await homeResponse.json()) as HomeStateResponse;
-      setHomeState(home);
-      setLoadError(null);
-    }
-
-    load().catch((error) => {
+    refreshHomeState().catch((error) => {
       console.error(error);
       setLoadError("Couldn't load your workspace.");
     });
-  }, []);
+  }, [refreshHomeState]);
+
+  useEffect(() => {
+    if (selectedSurface !== "home") {
+      refreshHomeState().catch(() => {});
+    }
+  }, [selectedSurface, refreshHomeState]);
 
   const todayBlocks = useMemo(
     () => parseDocBlocks(homeState?.today?.content ?? "No plan yet."),
@@ -510,40 +605,11 @@ export function HomeApp() {
   const selectedRitualMeta = RITUAL_OPTIONS.find((option) => option.type === selectedRitual) ?? RITUAL_OPTIONS[0];
   const isHomeSurface = selectedSurface === "home";
 
-  const startRitual = useCallback(async (ritualType: RitualType) => {
-    const userIntent =
-      ritualType === "capture"
-        ? capture.trim() || "Capture this note."
-        : RITUAL_OPTIONS.find((option) => option.type === ritualType)?.intent ?? "Help me with this ritual.";
-
-    setCapture("");
-    setThreadEvents([]);
-    setRitualStatus("Starting ritual");
-    setIsRitualMenuOpen(false);
-
-    const runResponse = await fetch("/api/ritual-runs", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ ritualType, userIntent }),
-    });
-
-    const run = (await runResponse.json()) as RunResponse;
-
-    const invokeResponse = await fetch("/api/runtime/invoke", {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        "x-session-id": run.runtimeSessionId,
-      },
-      body: JSON.stringify({
-        runtimeToken: run.runtimeToken,
-        runId: run.runId,
-        message: userIntent,
-      }),
-    });
-
+  async function streamResponse(invokeResponse: Response) {
+    setIsStreaming(true);
     if (!invokeResponse.body) {
       setRitualStatus("Runtime returned no stream");
+      setIsStreaming(false);
       return;
     }
 
@@ -564,21 +630,132 @@ export function HomeApp() {
         if (!line) continue;
         const parsed = JSON.parse(line.slice(6)) as EventItem;
         setThreadEvents((current) => [...current, parsed]);
+        if (parsed.eventType === "changes_accepted") {
+          // Refresh home state since workspace was updated — small delay for DB consistency
+          setTimeout(() => refreshHomeState().catch(() => {}), 500);
+        }
         if (parsed.eventType === "result") {
-          setRitualStatus("Awaiting review");
+          setRitualStatus((current) => current === "Starting ritual" || current === "Thinking" ? null : current);
         }
       }
     }
-  }, [capture]);
+    setIsStreaming(false);
+  }
+
+  const sendMessage = useCallback(async () => {
+    const text = capture.trim();
+    if (!text) return;
+    setCapture("");
+
+    // If there's an active session, send a follow-up message
+    if (activeRun) {
+      // Show user message in thread and persist it
+      setThreadEvents((current) => [...current, { eventType: "user_message_sent", payload: { content: text } }]);
+      setRitualStatus("Thinking");
+
+      const invokeResponse = await fetch("/api/runtime/invoke", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-session-id": activeRun.sessionId,
+        },
+        body: JSON.stringify({
+          runtimeToken: activeRun.runtimeToken,
+          runId: activeRun.runId,
+          message: text,
+        }),
+      });
+
+      await streamResponse(invokeResponse);
+      return;
+    }
+
+    // No active session — start a new capture ritual
+    setThreadEvents([]);
+    setRitualStatus("Starting ritual");
+    setIsRitualMenuOpen(false);
+
+    const runResponse = await fetch("/api/ritual-runs", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ ritualType: "capture", userIntent: text }),
+    });
+
+    const run = (await runResponse.json()) as RunResponse;
+    setActiveRun({ runId: run.runId, runtimeToken: run.runtimeToken, sessionId: run.runtimeSessionId });
+
+    const invokeResponse = await fetch("/api/runtime/invoke", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-session-id": run.runtimeSessionId,
+      },
+      body: JSON.stringify({
+        runtimeToken: run.runtimeToken,
+        runId: run.runId,
+        message: text,
+      }),
+    });
+
+    await streamResponse(invokeResponse);
+  }, [capture, activeRun]);
+
+  const dismissThread = useCallback(async () => {
+    if (activeRun?.changeSetId) {
+      fetch(`/api/staged-change-sets/${activeRun.changeSetId}/reset`, { method: "POST" }).catch(() => {});
+    }
+    setThreadEvents([]);
+    setRitualStatus(null);
+    setActiveRun(null);
+    refreshHomeState().catch(() => {});
+  }, [activeRun, refreshHomeState]);
+
+  const startRitual = useCallback(async (ritualType: RitualType) => {
+    if (ritualType === "capture") {
+      await sendMessage();
+      return;
+    }
+
+    const userIntent = RITUAL_OPTIONS.find((option) => option.type === ritualType)?.intent ?? "Help me with this ritual.";
+
+    setCapture("");
+    setThreadEvents([]);
+    setRitualStatus("Starting ritual");
+    setIsRitualMenuOpen(false);
+
+    const runResponse = await fetch("/api/ritual-runs", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ ritualType, userIntent }),
+    });
+
+    const run = (await runResponse.json()) as RunResponse;
+    setActiveRun({ runId: run.runId, runtimeToken: run.runtimeToken, sessionId: run.runtimeSessionId });
+
+    const invokeResponse = await fetch("/api/runtime/invoke", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-session-id": run.runtimeSessionId,
+      },
+      body: JSON.stringify({
+        runtimeToken: run.runtimeToken,
+        runId: run.runId,
+        message: userIntent,
+      }),
+    });
+
+    await streamResponse(invokeResponse);
+  }, [sendMessage]);
 
   // --- Render surface content ---
 
   function renderSurface() {
     switch (selectedSurface) {
       case "inbox":
-        return <InboxSurface artifact={homeState?.inbox ?? null} />;
+        return <InboxSurface artifact={homeState?.inbox ?? null} onSave={() => refreshHomeState().catch(() => {})} />;
       case "preferences":
-        return <PreferencesSurface artifact={homeState?.preferences ?? null} />;
+        return <PreferencesSurface artifact={homeState?.preferences ?? null} onSave={() => refreshHomeState().catch(() => {})} />;
       case "projects":
         return <ProjectsSurface />;
       case "history":
@@ -653,45 +830,62 @@ export function HomeApp() {
 
             <section className="home-shell-thread-layer" aria-hidden={!hasActiveThread}>
               <section className="home-shell-thread">
+                <div className="home-shell-thread-header">
+                  <button className="thread-back-button" type="button" onClick={() => void dismissThread()}>
+                    ← Back
+                  </button>
+                </div>
                 <div className="home-shell-thread-body">
-                  {threadEvents.length === 0 ? (
-                    <div className="home-shell-thread-empty">
-                      <p>Nothing is running yet.</p>
-                      <span>Start your day or capture a thought to open the thread.</span>
+                  {threadEvents.length === 0 && ritualStatus ? (
+                    <div className="thread-loading">
+                      <span className="spinner" />
+                      <span className="thread-loading-text">Starting</span>
                     </div>
-                  ) : (
-                    threadEvents.map((event, index) => {
-                      const text = formatEvent(event);
-                      if (!text) return null;
-                      return (
-                        <div key={`${event.eventType}-${index}`} className="message agent">
-                          {text}
-                        </div>
-                      );
-                    })
-                  )}
+                  ) : threadEvents.length > 0 ? (
+                    <ThreadView events={threadEvents} isStreaming={isStreaming} />
+                  ) : null}
+                </div>
+                <div className="composer home-shell-composer">
+                  <textarea
+                    value={capture}
+                    onChange={(event) => setCapture(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter" && !event.shiftKey) {
+                        event.preventDefault();
+                        void startRitual("capture");
+                      }
+                    }}
+                    placeholder="Empty your mind here…"
+                  />
+                  <div className="composer-footer">
+                    <button className="button" type="button" onClick={() => void startRitual("capture")}>
+                      Capture
+                    </button>
+                  </div>
                 </div>
               </section>
             </section>
 
-            <div className={`composer ${hasActiveThread ? "home-shell-composer" : "home-shell-dock"}`}>
-              <textarea
-                value={capture}
-                onChange={(event) => setCapture(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter" && event.metaKey) {
-                    event.preventDefault();
-                    void startRitual("capture");
-                  }
-                }}
-                placeholder="Empty your mind here…"
-              />
-              <div className="composer-footer">
-                <button className="button" type="button" onClick={() => void startRitual("capture")}>
-                  Capture
-                </button>
+            {!hasActiveThread ? (
+              <div className="composer home-shell-dock">
+                <textarea
+                  value={capture}
+                  onChange={(event) => setCapture(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" && !event.shiftKey) {
+                      event.preventDefault();
+                      void startRitual("capture");
+                    }
+                  }}
+                  placeholder="Empty your mind here…"
+                />
+                <div className="composer-footer">
+                  <button className="button" type="button" onClick={() => void startRitual("capture")}>
+                    Capture
+                  </button>
+                </div>
               </div>
-            </div>
+            ) : null}
           </main>
 
           <aside className="home-shell-context">
@@ -700,7 +894,11 @@ export function HomeApp() {
                 <h2>Today</h2>
               </div>
               <div className="today-card">
-                <DocView blocks={todayBlocks} />
+                <MarkdownEditor
+                  content={homeState?.today?.content ?? "# Today\n\n"}
+                  slug="today"
+                  onSave={() => refreshHomeState().catch(() => {})}
+                />
               </div>
             </section>
           </aside>

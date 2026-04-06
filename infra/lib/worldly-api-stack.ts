@@ -102,7 +102,7 @@ export class WorldlyApiStack extends Stack {
 
     api.addRoutes({
       path: "/runtime/runs/{runId}/events",
-      methods: [apigwv2.HttpMethod.POST],
+      methods: [apigwv2.HttpMethod.GET, apigwv2.HttpMethod.POST],
       integration,
     });
 
@@ -119,6 +119,12 @@ export class WorldlyApiStack extends Stack {
     });
 
     api.addRoutes({
+      path: "/runtime/runs/{runId}/accept",
+      methods: [apigwv2.HttpMethod.POST],
+      integration,
+    });
+
+    api.addRoutes({
       path: "/runtime/runs/{runId}/proposal",
       methods: [apigwv2.HttpMethod.POST],
       integration,
@@ -127,6 +133,41 @@ export class WorldlyApiStack extends Stack {
     api.addRoutes({
       path: "/state/home",
       methods: [apigwv2.HttpMethod.GET],
+      integration,
+      authorizer: jwtAuthorizer,
+    });
+
+    api.addRoutes({
+      path: "/state/projects",
+      methods: [apigwv2.HttpMethod.GET],
+      integration,
+      authorizer: jwtAuthorizer,
+    });
+
+    api.addRoutes({
+      path: "/state/history",
+      methods: [apigwv2.HttpMethod.GET],
+      integration,
+      authorizer: jwtAuthorizer,
+    });
+
+    api.addRoutes({
+      path: "/state/journal",
+      methods: [apigwv2.HttpMethod.GET],
+      integration,
+      authorizer: jwtAuthorizer,
+    });
+
+    api.addRoutes({
+      path: "/state/artifact",
+      methods: [apigwv2.HttpMethod.POST],
+      integration,
+      authorizer: jwtAuthorizer,
+    });
+
+    api.addRoutes({
+      path: "/state/restore",
+      methods: [apigwv2.HttpMethod.POST],
       integration,
       authorizer: jwtAuthorizer,
     });

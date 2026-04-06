@@ -349,6 +349,82 @@ test("POST /runtime/runs/:id/status updates runtime-visible status", async () =>
   assert.equal(body.summaryText, "Plan ready");
 });
 
+test("POST /runtime/runs/:id/accept auto-accepts a change set", async () => {
+  const token = createRuntimeToken(
+    {
+      iss: "worldly-crud",
+      sub: "sub-1",
+      userId: "user-1",
+      runId: "run-1",
+      scope: "ritual:run",
+      iat: Math.floor(Date.now() / 1000),
+      exp: Math.floor(Date.now() / 1000) + 300,
+    },
+    "worldly-dev-runtime-secret",
+  );
+  const handler = createHandler(createDeps());
+  const response = await handler({
+    ...makeEvent({
+      method: "POST",
+      path: "/runtime/runs/run-1/accept",
+      body: JSON.stringify({ changeSetId: "change-1" }),
+      claims: null,
+    }),
+    headers: {
+      authorization: `Bearer ${token}`,
+    },
+  });
+
+  assert.equal(response.statusCode, 200);
+  const body = JSON.parse(response.body);
+  assert.equal(body.id, "change-1");
+  assert.equal(body.status, "accepted");
+});
+
+test("GET /runtime/runs/:id/events returns events via runtime token", async () => {
+  const token = createRuntimeToken(
+    {
+      iss: "worldly-crud",
+      sub: "sub-1",
+      userId: "user-1",
+      runId: "run-1",
+      scope: "ritual:run",
+      iat: Math.floor(Date.now() / 1000),
+      exp: Math.floor(Date.now() / 1000) + 300,
+    },
+    "worldly-dev-runtime-secret",
+  );
+  const handler = createHandler(
+    createDeps({
+      getRunEvents: async () => [
+        {
+          id: "evt-1",
+          sequence_num: 1,
+          event_type: "user_message",
+          payload_json: { content: "Hello" },
+          created_at: "2026-04-03T00:00:00Z",
+        },
+      ],
+    }),
+  );
+  const response = await handler({
+    ...makeEvent({
+      method: "GET",
+      path: "/runtime/runs/run-1/events",
+      claims: null,
+    }),
+    headers: {
+      authorization: `Bearer ${token}`,
+    },
+  });
+
+  assert.equal(response.statusCode, 200);
+  const body = JSON.parse(response.body);
+  assert.equal(body.runId, "run-1");
+  assert.equal(body.events.length, 1);
+  assert.equal(body.events[0].event_type, "user_message");
+});
+
 test("POST /runtime/runs/:id/proposal persists a proposal contract", async () => {
   const token = createRuntimeToken(
     {

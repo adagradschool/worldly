@@ -49,6 +49,14 @@ export function createCrudClient({ baseUrl }) {
       });
     },
 
+    getRunEvents({ runtimeToken, runId }) {
+      return requestJson(buildUrl(baseUrl, `/runtime/runs/${runId}/events`), {
+        headers: {
+          authorization: `Bearer ${runtimeToken}`,
+        },
+      });
+    },
+
     submitProposal({ runtimeToken, runId, files, changedFiles, summaryText, review }) {
       return requestJson(buildUrl(baseUrl, `/runtime/runs/${runId}/proposal`), {
         method: "POST",
@@ -57,6 +65,17 @@ export function createCrudClient({ baseUrl }) {
           "content-type": "application/json",
         },
         body: JSON.stringify({ files, changedFiles, summaryText, review }),
+      });
+    },
+
+    acceptChangeSet({ runtimeToken, runId, changeSetId }) {
+      return requestJson(buildUrl(baseUrl, `/runtime/runs/${runId}/accept`), {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${runtimeToken}`,
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({ changeSetId }),
       });
     },
   };

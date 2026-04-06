@@ -67,14 +67,11 @@ function createChangeSetsService(db) {
       await db.executeStatement(
         `
           UPDATE workspace_snapshots
-          SET
-            kind = 'accepted',
-            source_commit_id = CAST(:commit_id AS uuid)
+          SET kind = 'accepted'
           WHERE id = CAST(:snapshot_id AS uuid)
             AND user_id = CAST(:user_id AS uuid)
         `,
         [
-          db.dbParameter("commit_id", commitId),
           db.dbParameter("snapshot_id", proposedSnapshotId),
           db.dbParameter("user_id", userId),
         ],
@@ -115,21 +112,9 @@ function createChangeSetsService(db) {
         ),
       );
 
+      // Update artifact current versions (before commit insert — no FK dependency)
       for (const change of artifactChanges) {
         if (change.proposed_version_id) {
-          await db.executeStatement(
-            `
-              UPDATE artifact_versions
-              SET source_commit_id = CAST(:commit_id AS uuid)
-              WHERE id = CAST(:version_id AS uuid)
-            `,
-            [
-              db.dbParameter("commit_id", commitId),
-              db.dbParameter("version_id", change.proposed_version_id),
-            ],
-            transactionId,
-          );
-
           await db.executeStatement(
             `
               UPDATE artifacts
@@ -143,6 +128,20 @@ function createChangeSetsService(db) {
             transactionId,
           );
         }
+      }
+
+      const commitParams = [
+        db.dbParameter("commit_id", commitId),
+        db.dbParameter("user_id", userId),
+        db.dbParameter("ritual_run_id", existing.ritual_run_id),
+        db.dbParameter("change_set_id", changeSetId),
+        db.dbParameter("commit_type", existing.ritual_type),
+        db.dbParameter("summary_text", existing.summary_text),
+        db.dbParameter("user_intent", existing.user_intent),
+        db.dbParameter("accepted_snapshot_id", proposedSnapshotId),
+      ];
+      if (parentCommitId) {
+        commitParams.push(db.dbParameter("parent_commit_id", parentCommitId));
       }
 
       await db.executeStatement(
@@ -161,7 +160,7 @@ function createChangeSetsService(db) {
           VALUES (
             CAST(:commit_id AS uuid),
             CAST(:user_id AS uuid),
-            CAST(:parent_commit_id AS uuid),
+            ${parentCommitId ? "CAST(:parent_commit_id AS uuid)" : "NULL"},
             CAST(:ritual_run_id AS uuid),
             CAST(:change_set_id AS uuid),
             :commit_type,
@@ -170,17 +169,7 @@ function createChangeSetsService(db) {
             CAST(:accepted_snapshot_id AS uuid)
           )
         `,
-        [
-          db.dbParameter("commit_id", commitId),
-          db.dbParameter("user_id", userId),
-          db.dbParameter("parent_commit_id", parentCommitId),
-          db.dbParameter("ritual_run_id", existing.ritual_run_id),
-          db.dbParameter("change_set_id", changeSetId),
-          db.dbParameter("commit_type", existing.ritual_type),
-          db.dbParameter("summary_text", existing.summary_text),
-          db.dbParameter("user_intent", existing.user_intent),
-          db.dbParameter("accepted_snapshot_id", proposedSnapshotId),
-        ],
+        commitParams,
         transactionId,
       );
 
@@ -211,6 +200,37 @@ function createChangeSetsService(db) {
           ],
           transactionId,
         );
+      }
+
+      // Link snapshot and artifact versions to commit (must happen after commit insert)
+      await db.executeStatement(
+        `
+          UPDATE workspace_snapshots
+          SET source_commit_id = CAST(:commit_id AS uuid)
+          WHERE id = CAST(:snapshot_id AS uuid)
+        `,
+        [
+          db.dbParameter("commit_id", commitId),
+          db.dbParameter("snapshot_id", proposedSnapshotId),
+        ],
+        transactionId,
+      );
+
+      for (const change of artifactChanges) {
+        if (change.proposed_version_id) {
+          await db.executeStatement(
+            `
+              UPDATE artifact_versions
+              SET source_commit_id = CAST(:commit_id AS uuid)
+              WHERE id = CAST(:version_id AS uuid)
+            `,
+            [
+              db.dbParameter("commit_id", commitId),
+              db.dbParameter("version_id", change.proposed_version_id),
+            ],
+            transactionId,
+          );
+        }
       }
 
       const updated = db.firstRecordAsObject(

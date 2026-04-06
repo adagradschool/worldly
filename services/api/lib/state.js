@@ -115,44 +115,81 @@ function createStateService(db) {
   }
 
   async function getHistoryState({ userId }) {
-    const commits = db.recordsAsObjects(
+    const runs = db.recordsAsObjects(
       await db.executeStatement(
         `
-          SELECT c.id, c.commit_type, c.summary_text, c.created_at, c.ritual_run_id
-          FROM commits c
-          WHERE c.user_id = CAST(:user_id AS uuid)
-          ORDER BY c.created_at DESC
+          SELECT
+            r.id,
+            r.ritual_type,
+            r.user_intent,
+            r.status,
+            r.summary_text,
+            r.created_at,
+            c.id AS commit_id,
+            c.accepted_snapshot_id
+          FROM ritual_runs r
+          LEFT JOIN commits c ON c.ritual_run_id = r.id
+          WHERE r.user_id = CAST(:user_id AS uuid)
+          ORDER BY r.created_at DESC
           LIMIT 50
         `,
         [db.dbParameter("user_id", userId)],
       ),
     );
 
-    const commitsWithFiles = [];
-    for (const commit of commits) {
-      const touchedArtifacts = db.recordsAsObjects(
-        await db.executeStatement(
-          `
-            SELECT ca.artifact_version_id, av.content_text, a.slug, a.title
-            FROM commit_artifacts ca
-            JOIN artifact_versions av ON av.id = ca.artifact_version_id
-            JOIN artifacts a ON a.id = av.artifact_id
-            WHERE ca.commit_id = CAST(:commit_id AS uuid)
-          `,
-          [db.dbParameter("commit_id", commit.id)],
-        ),
-      );
+    if (runs.length === 0) return { runs: [] };
 
-      commitsWithFiles.push({
-        id: commit.id,
-        commitType: commit.commit_type,
-        summary: commit.summary_text,
-        createdAt: commit.created_at,
-        touchedFiles: touchedArtifacts.map((a) => a.slug),
-      });
+    const runIds = runs.map((r) => r.id);
+    const placeholders = runIds.map((_, i) => `CAST(:rid_${i} AS uuid)`).join(", ");
+    const ridParams = runIds.map((id, i) => db.dbParameter(`rid_${i}`, id));
+
+    const events = db.recordsAsObjects(
+      await db.executeStatement(
+        `
+          SELECT
+            e.ritual_run_id,
+            e.event_type,
+            e.payload_json,
+            e.created_at
+          FROM agent_run_events e
+          WHERE e.ritual_run_id IN (${placeholders})
+          ORDER BY e.sequence_num ASC
+        `,
+        ridParams,
+      ),
+    );
+
+    const eventsByRun = {};
+    for (const event of events) {
+      const runId = event.ritual_run_id;
+      if (!eventsByRun[runId]) eventsByRun[runId] = [];
+      let payload = event.payload_json;
+      if (typeof payload === "string") {
+        try { payload = JSON.parse(payload); } catch { payload = {}; }
+      }
+      const etype = event.event_type;
+      if (etype === "user_message" || etype === "user_message_sent" || etype === "status_update") {
+        eventsByRun[runId].push({
+          eventType: etype,
+          payload: payload ?? {},
+          createdAt: event.created_at,
+        });
+      }
     }
 
-    return { commits: commitsWithFiles };
+    return {
+      runs: runs.map((r) => ({
+        id: r.id,
+        ritualType: r.ritual_type,
+        userIntent: r.user_intent ?? null,
+        status: r.status,
+        summary: r.summary_text ?? null,
+        createdAt: r.created_at,
+        commitId: r.commit_id ?? null,
+        snapshotId: r.accepted_snapshot_id ?? null,
+        events: eventsByRun[r.id] ?? [],
+      })),
+    };
   }
 
   async function getJournalState({ userId }) {
@@ -182,11 +219,84 @@ function createStateService(db) {
     };
   }
 
+  async function restoreSnapshot({ userId, snapshotId }) {
+    const snapshot = db.firstRecordAsObject(
+      await db.executeStatement(
+        `
+          SELECT id, object_key, kind
+          FROM workspace_snapshots
+          WHERE id = CAST(:snapshot_id AS uuid)
+            AND user_id = CAST(:user_id AS uuid)
+            AND kind = 'accepted'
+        `,
+        [db.dbParameter("snapshot_id", snapshotId), db.dbParameter("user_id", userId)],
+      ),
+    );
+
+    if (!snapshot) return null;
+
+    await db.executeStatement(
+      `
+        UPDATE users
+        SET current_accepted_snapshot_id = CAST(:snapshot_id AS uuid)
+        WHERE id = CAST(:user_id AS uuid)
+      `,
+      [db.dbParameter("snapshot_id", snapshotId), db.dbParameter("user_id", userId)],
+    );
+
+    return { snapshotId, restored: true };
+  }
+
+  async function updateArtifact({ userId, slug, content }) {
+    const artifact = db.firstRecordAsObject(
+      await db.executeStatement(
+        `
+          SELECT a.id, a.current_version_id
+          FROM artifacts a
+          WHERE a.user_id = CAST(:user_id AS uuid)
+            AND a.slug = :slug
+            AND a.status = 'active'
+        `,
+        [db.dbParameter("user_id", userId), db.dbParameter("slug", slug)],
+      ),
+    );
+
+    if (!artifact) return null;
+
+    const crypto = require("node:crypto");
+    const versionId = crypto.randomUUID();
+    const contentSha = crypto.createHash("sha256").update(content).digest("hex");
+
+    await db.executeStatement(
+      `
+        INSERT INTO artifact_versions (id, artifact_id, user_id, content_sha256, content_text, object_key)
+        VALUES (CAST(:id AS uuid), CAST(:artifact_id AS uuid), CAST(:user_id AS uuid), :sha, :content, :key)
+      `,
+      [
+        db.dbParameter("id", versionId),
+        db.dbParameter("artifact_id", artifact.id),
+        db.dbParameter("user_id", userId),
+        db.dbParameter("sha", contentSha),
+        db.dbParameter("content", content),
+        db.dbParameter("key", `users/${userId}/artifacts/${artifact.id}/versions/${versionId}.md`),
+      ],
+    );
+
+    await db.executeStatement(
+      `UPDATE artifacts SET current_version_id = CAST(:vid AS uuid) WHERE id = CAST(:aid AS uuid)`,
+      [db.dbParameter("vid", versionId), db.dbParameter("aid", artifact.id)],
+    );
+
+    return { slug, updated: true };
+  }
+
   return {
     getHomeState,
     getProjectsState,
     getHistoryState,
     getJournalState,
+    restoreSnapshot,
+    updateArtifact,
   };
 }
 

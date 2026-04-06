@@ -9,9 +9,15 @@
   },
   "dependencies": {
     "@aws-sdk/client-cognito-identity-provider": "^3.1024.0",
+    "@tiptap/extension-task-item": "^3.22.2",
+    "@tiptap/extension-task-list": "^3.22.2",
+    "@tiptap/pm": "^3.22.2",
+    "@tiptap/react": "^3.22.2",
+    "@tiptap/starter-kit": "^3.22.2",
     "next": "16.2.2",
     "react": "19.2.4",
-    "react-dom": "19.2.4"
+    "react-dom": "19.2.4",
+    "react-markdown": "^10.1.0"
   },
   "devDependencies": {
     "@types/node": "25.5.2",

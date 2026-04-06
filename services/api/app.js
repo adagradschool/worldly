@@ -68,7 +68,7 @@ function createHandler(deps) {
         });
       }
 
-      const runtimeRunId = method === "POST" ? routeMatch(path, /^\/runtime\/runs\/([^/]+)\/(events|status|proposal)$/) : null;
+      const runtimeRunId = (method === "POST" || method === "GET") ? routeMatch(path, /^\/runtime\/runs\/([^/]+)\/(events|status|proposal|accept|bootstrap)$/) : null;
       if (runtimeRunId) {
         let runtimeClaims;
         try {
@@ -82,6 +82,11 @@ function createHandler(deps) {
 
         if (runtimeClaims.runId !== runtimeRunId || runtimeClaims.scope !== "ritual:run") {
           return json(403, { error: "runtime_scope_mismatch" });
+        }
+
+        if (method === "GET" && path.endsWith("/events")) {
+          const events = await deps.getRunEvents({ userId: runtimeClaims.userId, runId: runtimeRunId });
+          return json(200, { runId: runtimeRunId, events });
         }
 
         if (path.endsWith("/events")) {
@@ -125,6 +130,19 @@ function createHandler(deps) {
           return json(201, submitted);
         }
 
+        if (path.endsWith("/accept")) {
+          const body = parseJsonBody(event);
+          if (!body.changeSetId) return json(400, { error: "missing_change_set_id" });
+          try {
+            const result = await deps.acceptChangeSet({ userId: runtimeClaims.userId, changeSetId: body.changeSetId });
+            if (!result) return notFound();
+            return json(200, result);
+          } catch (acceptError) {
+            console.error("accept_error", acceptError?.message, acceptError?.stack);
+            return json(500, { error: "accept_failed", detail: acceptError?.message });
+          }
+        }
+
         const statusInput = normalizeRuntimeStatusInput(parseJsonBody(event));
         const updated = await deps.updateRunStatus({
           userId: runtimeClaims.userId,
@@ -156,7 +174,7 @@ function createHandler(deps) {
       const claims = getClaims(event);
       const isProtectedRoute =
         (method === "GET" && (path === "/me" || path === "/state/home" || path === "/state/projects" || path === "/state/history" || path === "/state/journal")) ||
-        (method === "POST" && path === "/ritual-runs") ||
+        (method === "POST" && (path === "/ritual-runs" || path === "/state/restore" || path === "/state/artifact")) ||
         (method === "GET" && /^\/ritual-runs\/[^/]+$/.test(path)) ||
         (method === "GET" && /^\/ritual-runs\/[^/]+\/events$/.test(path)) ||
         (method === "POST" && /^\/staged-change-sets\/[^/]+\/(accept|reset)$/.test(path));
@@ -200,6 +218,24 @@ function createHandler(deps) {
         const user = await deps.ensureUser(claims);
         const state = await deps.getJournalState({ userId: user.id });
         return json(200, state);
+      }
+
+      if (method === "POST" && path === "/state/artifact") {
+        const body = parseJsonBody(event);
+        if (!body.slug || typeof body.content !== "string") return json(400, { error: "missing_slug_or_content" });
+        const user = await deps.ensureUser(claims);
+        const result = await deps.updateArtifact({ userId: user.id, slug: body.slug, content: body.content });
+        if (!result) return notFound();
+        return json(200, result);
+      }
+
+      if (method === "POST" && path === "/state/restore") {
+        const body = parseJsonBody(event);
+        if (!body.snapshotId) return json(400, { error: "missing_snapshot_id" });
+        const user = await deps.ensureUser(claims);
+        const result = await deps.restoreSnapshot({ userId: user.id, snapshotId: body.snapshotId });
+        if (!result) return notFound();
+        return json(200, result);
       }
 
       if (method === "POST" && path === "/ritual-runs") {
